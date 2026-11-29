@@ -207,6 +207,17 @@ describe("the handover ask as a user turn", () => {
     expect(c[2].argv).toContain("--resume");
   });
 
+  // A resumed session's result line reports the session's cost so far, not the resumed turn's
+  // (Claude Code 2.1.316: 2.43, then 2.55 after a 4-turn resume). Adding it whole counted the
+  // first part twice, so --total-budget-usd tripped at about half the real spend.
+  it("charges a resumed session only what the resume added", async () => {
+    plan({ pause: 5000, cost: 3 }, { commit: true, save: true, cost: 4 }, { cost: 1 });
+    expect(await go([...opts({ ...nudge, "--total-budget-usd": "10" }), ...claude()])).toBe(0);
+    const c = calls();
+    expect(c).toHaveLength(3);
+    expect(Number(c[2].argv[c[2].argv.indexOf("--max-budget-usd") + 1])).toBe(6);
+  });
+
   it("does not resume once the total budget is spent", async () => {
     plan({ pause: 5000, cost: 10 }, { cost: 1 });
     expect(await go([...opts({ ...nudge, "--total-budget-usd": "10" }), ...claude()])).toBe(0);

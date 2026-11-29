@@ -248,7 +248,10 @@ export async function runChain(argv, { cwd = process.cwd(), env = process.env, s
     const before = head(cwd);
     const started = Date.now();
     let r = await runSegment({ file, args, cwd, env: segEnv, prompt, stdout });
-    spent += r.cost ?? budget;
+    // What this session has been charged so far. A resumed session's result line reports the
+    // session's whole cost, not the resumed turn's, so only the rise over this is new spend.
+    let charged = r.cost ?? budget;
+    spent += charged;
     if (r.error) say(`segment ${n} could not start: ${r.error}`);
 
     // The PostToolUse nudge stopped the turn and left its ask (nudge.mjs, pauseForAsk): resume the
@@ -262,7 +265,9 @@ export async function runChain(argv, { cwd = process.cwd(), env = process.env, s
       if (c.eventLog) appendFileSync(c.eventLog, `${new Date().toISOString()} ask ${c.label} ${n} ${sessionId}\n`);
       say(`segment ${n} stopped for the handover ask; resuming session ${sessionId} with the ask as the next message (budget ${money(turnBudget)} USD)`);
       r = await runSegment({ file, args: resumeArgs, cwd, env: segEnv, prompt: ask, stdout });
-      spent += r.cost ?? turnBudget;
+      const added = r.cost == null ? turnBudget : Math.max(0, r.cost - charged);
+      charged += added;
+      spent += added;
       if (r.error) say(`segment ${n} could not resume: ${r.error}`);
     }
 
