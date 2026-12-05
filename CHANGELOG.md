@@ -10,6 +10,9 @@
 - **Browser notices stay out of your rulings.** A browser extension's instructions and its
   "Browser disconnected" notice reach Claude as if you had typed them, and were saved in
   "Rulings from the user". They are now skipped; what you typed after one is kept.
+- **The "Resuming handover" line comes first again.** When another plugin asks Claude to make a
+  tool call first, the line naming the loaded handover often came after a status line, or not at
+  all. Claude is now asked to write it before any tool call.
 
 ## 0.7.5
 
