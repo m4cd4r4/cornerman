@@ -158,6 +158,14 @@ describe("what counts as the user's words", () => {
     expect(readLog(root, "h").map((e) => e.text)).toEqual(["Never round prices to the dollar."]);
   });
 
+  // Field audit run 2 (2026-12-05): on 0.7.5, 3 of 195 handovers carried a browser extension's
+  // "[Browser disconnected ...]" notice as a ruling. The extension sends it as a user turn.
+  it("skips a browser extension's injected block, and keeps what the user typed after one", () => {
+    record(root, "b", "<browser_instruction>[Browser disconnected: The browser connection has been closed. Browser tools are no longer available.]</browser_instruction>");
+    record(root, "b", "<browser_instruction># Browser automation\n\nAlways open a new tab first.</browser_instruction>Never deploy the order form on a Friday.");
+    expect(readLog(root, "b").map((e) => e.text)).toEqual(["Never deploy the order form on a Friday."]);
+  });
+
   it("keeps what the user typed after an injected block, and keeps text the user pasted", () => {
     for (const p of [
       "<ide_opened_file>The user opened src/orders.ts. This may or may not be related.</ide_opened_file>",

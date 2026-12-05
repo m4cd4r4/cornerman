@@ -58,6 +58,9 @@ const HARNESS_TAGS = [
   "bash-stderr",
   "ide_opened_file",
   "ide_selection",
+  // A browser extension's instructions and "[Browser disconnected ...]" notices (field audit run 2,
+  // 2026-12-05: 3 of 195 handovers on 0.7.5 carried one as a ruling).
+  "browser_instruction",
 ].join("|");
 const HARNESS_BLOCK = new RegExp(`^<(${HARNESS_TAGS})\\b[^>]*>[\\s\\S]*?</\\1>\\s*`, "i");
 const HARNESS_OPEN = new RegExp(`^<(?:${HARNESS_TAGS})\\b`, "i");

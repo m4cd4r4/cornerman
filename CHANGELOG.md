@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Browser notices stay out of your rulings.** A browser extension's instructions and its
+  "Browser disconnected" notice reach Claude as if you had typed them, and were saved in
+  "Rulings from the user". They are now skipped; what you typed after one is kept.
+
 ## 0.7.5
 
 - **Your last answer is still there after a clear.** After a `/clear` (by hand or by a relay),
