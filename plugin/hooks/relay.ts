@@ -130,6 +130,73 @@ export const idleToast = (leftMin: number): string =>
   `The prompt cache expires in about ${Math.max(1, Math.round(leftMin))} min. ` +
   'Measured once: a handover now was about 5x cheaper than resuming cold. Run /cornerman:handover, then /clear.'
 
+// Cold-chat guard. The idle handover acts before the cache lapses, but only while the
+// machine is awake: a laptop asleep through lunch, or a window closed, lets it lapse
+// unseen (idleWoke skips that look), and the next prompt silently pays a full reread.
+// With cold_guard on "card", a prompt typed after the lapse in a large context opens a
+// card first: send it anyway, hand over first (one cold read for the handover, then a
+// small fresh session), or hold it. Asked once per lapse, so a held prompt sent again
+// goes through: a card that could not be answered never locks the user out.
+export type ColdGuard = 'off' | 'card'
+export function coldGuardMode(raw: unknown): ColdGuard {
+  return String(raw ?? '').trim().toLowerCase() === 'card' ? 'card' : 'off'
+}
+
+// True when the cache has lapsed by the time of `now`: a reply was seen and at
+// least the TTL has passed since. No reply yet (a session's first prompt) is warm:
+// there is nothing cached to lose.
+export function cacheLapsed(lastReplyAt: number | undefined, now: number, ttlMin: number): boolean {
+  return lastReplyAt !== undefined && now - lastReplyAt >= ttlMin * 60_000
+}
+
+// The guard's whole decision: lapsed, and a context large enough to matter.
+export function coldAtSubmit(
+  lastReplyAt: number | undefined,
+  now: number,
+  ttlMin: number,
+  tokens: number | undefined,
+  minTokens: number,
+): boolean {
+  return cacheLapsed(lastReplyAt, now, ttlMin) && tokens !== undefined && tokens >= minTokens
+}
+
+// The person's own prompts: typed at the terminal, sent through Remote Control, or
+// the VS Code panel's (an SDK host; -p and the SDK proper are not interactive, and the
+// guard skips those first).
+export const COLD_ORIGINS: ReadonlySet<string> = new Set(['composer', 'bridge', 'sdk'])
+
+export const COLD_SEND = 'Send anyway'
+export const COLD_HANDOVER = 'Hand over first'
+export const COLD_HOLD = 'Hold it'
+
+// "40 min", "3 h": how long ago the cache lapsed, for the card.
+export function coldAgo(ms: number): string {
+  const min = Math.max(1, Math.round(ms / 60_000))
+  return min < 120 ? `${min} min` : `${Math.round(min / 60)} h`
+}
+
+export function coldQuestion(idleMs: number, ttlMin: number, tokens: number): string {
+  const k = Math.round(tokens / 1000)
+  return (
+    `The prompt cache expired ${coldAgo(idleMs - ttlMin * 60_000)} ago, so this message rereads all ${k}k tokens of context at the full price. ` +
+    `${COLD_HANDOVER} saves a handover and clears, and your message waits in the prompt box. Send it now?`
+  )
+}
+
+export const COLD_HELD = 'Not sent. Your message is back in the prompt box: press Enter to send it, with no card this time.'
+export const COLD_HANDING = 'Writing a handover first. Your message is back in the prompt box for the fresh session.'
+export const COLD_UNFILLED = 'Not sent, and the prompt box could not take it back. Your message was:'
+
+// What the handover ask says when the user is at the keyboard with a message waiting.
+export const COLD_HANDOVER_TEXT =
+  HANDOVER_TEXT + ' The user is back and has a new message waiting, which goes to the fresh session after the clear. Do not start new work.'
+
+// Told once the handover the guard asked for has loaded after the clear.
+export function coldClearedText(saved: IdleSaved | undefined): string {
+  if (!saved || saved.status === 'waiting' || !saved.loaded) return idleClearedText(saved)
+  return `Loaded "${saved.title}" after the handover. Your message is in the prompt box: press Enter to send it.`
+}
+
 // Unset is the default of 3, "unlimited" has no cap, a number is that many clears, anything else is 0.
 export function budget(raw: unknown): number {
   const s = String(raw ?? '').trim().toLowerCase() || '3'
@@ -275,6 +342,11 @@ type Relay = {
   question: { at: number; text: string } | undefined
   // The note for the user once they answer a question whose wait saved a handover.
   openSaved: string | undefined
+  // The cold-chat guard: its mode, the lastReplyAt it last asked about (once per
+  // lapse), and the message held while the handover it asked for runs.
+  coldGuard: ColdGuard
+  coldAsked: number | undefined
+  coldDraft: string | undefined
 }
 
 // Told after a nudged turn ends with no save through save.mjs. Seen 2026-10-07: a
@@ -516,6 +588,23 @@ function resetIdle(r: Relay): void {
   r.idleAsked = false
   r.question = undefined
   r.openSaved = undefined
+  r.coldAsked = undefined
+}
+
+// Put a held message back in the prompt box, unless the box already holds something
+// (the user typed again, or the box kept it). Shows `note` when the box has it; a
+// surface with no box gets the message itself in the toast, so it is never lost. No
+// note: a drop's own reason already said it.
+async function restoreDraft($: Engine, text: string, note?: string): Promise<void> {
+  let filled = false
+  try {
+    const box = await $.prompt.read()
+    filled = box.text.trim() !== '' || (await $.prompt.fill({ text })).isFilled
+  } catch {
+    filled = false
+  }
+  if (!filled) $.ui.toast(`${COLD_UNFILLED} ${text.slice(0, 1500)}`, { timeoutMs: 30000 })
+  else if (note) $.ui.toast(note, { timeoutMs: 20000 })
 }
 
 // "25 Oct, 6:04 am" style, in the machine's own time zone.
@@ -639,22 +728,31 @@ async function decide($: Engine, r: Relay, reason: string): Promise<void> {
   if (!r.pending) {
     // The turn the idle prompt started ended with nothing saved: drop the ask.
     // In smart mode that is the model's answer, so say the session was left alone.
-    const declined = r.idleAsked && r.idle === 'smart' && reason === 'answer'
+    const draft = r.coldDraft
+    r.coldDraft = undefined
+    const declined = r.idleAsked && r.idle === 'smart' && reason === 'answer' && draft === undefined
     if (r.idleAsked) {
       const asker = await $.session.id()
       if (asker) await markAsked($, asker, 0)
     }
     r.idleAsked = false
     if (declined) $.ui.toast('Idle check: no handover saved, the session is left as it is.', { timeoutMs: 10000 })
+    // The guard's handover turn ended with nothing saved: the message is the user's to send.
+    if (draft !== undefined) await restoreDraft($, draft, 'No handover was saved. Your message is in the prompt box.')
     return warnUnarmed($, r, reason)
   }
   // An idle handover saves and clears, whatever the relay's budget, and does not
   // continue: the user is away, so the fresh session waits for them. The saved
   // handover still loads at the start of the new session.
   if (r.idleAsked) {
+    const draft = r.coldDraft
+    r.coldDraft = undefined
     r.idleAsked = false
     r.pending = false
-    if (reason !== 'answer' || (await headlessRun($))) return
+    if (reason !== 'answer' || (await headlessRun($))) {
+      if (draft !== undefined) await restoreDraft($, draft, 'Nothing was cleared. Your message is in the prompt box.')
+      return
+    }
     if (r.showStatus) $.ui.status('Clearing...')
     const id = await $.session.id()
     $.clock.after(300, () => {
@@ -669,13 +767,15 @@ async function decide($: Engine, r: Relay, reason: string): Promise<void> {
             await $.command.run({ command: 'clear' })
             ;({ saved } = await idleSettled($, id))
           }
-          const text = idleClearedText(saved)
+          const text = draft === undefined ? idleClearedText(saved) : coldClearedText(saved)
           $.ui.status(text)
-          $.ui.toast(text, { timeoutMs: 20000 })
+          if (draft === undefined) $.ui.toast(text, { timeoutMs: 20000 })
+          else await restoreDraft($, draft, text)
         })
-        .catch(err => {
+        .catch(async err => {
           $.ui.status(shown(r))
           $.ui.toast(`cornerman idle handover: /clear refused: ${String(err)}`, { timeoutMs: 15000 })
+          if (draft !== undefined) await restoreDraft($, draft, 'Your message is in the prompt box.')
         })
     })
     return
@@ -765,6 +865,9 @@ export const register: Register = (on, options) => {
     idleShown: false,
     question: undefined,
     openSaved: undefined,
+    coldGuard: coldGuardMode(options.cold_guard),
+    coldAsked: undefined,
+    coldDraft: undefined,
   }
 
   on('session.start', async ($, e, next) => {
@@ -862,6 +965,49 @@ export const register: Register = (on, options) => {
     r.idleShown = false
     $.ui.status(shown(r))
     return next(e)
+  })
+
+  // The cold-chat guard: a prompt the user typed after the cache lapsed, in a large
+  // context. Never a slash command (/clear and /cornerman:handover are the ways out),
+  // a hidden prompt, one typed over a running turn, or one a plugin, peer or task sent.
+  on('prompt.submit', async ($, e, next) => {
+    if (r.coldGuard === 'off' || !r.interactive || r.headless) return next(e)
+    if (e.command || e.isMeta || e.turnId !== undefined || !COLD_ORIGINS.has(e.origin.kind)) return next(e)
+    if (r.turns.size > 0 || r.idleAsked || r.pending) return next(e)
+    const last = r.lastReplyAt
+    const now = await $.clock.now()
+    // Once per lapse: a held message sent again goes through.
+    if (last === undefined || r.coldAsked === last || !cacheLapsed(last, now, r.ttlMin)) return next(e)
+    const tokens = await contextTokens($)
+    if (tokens === undefined || !coldAtSubmit(last, now, r.ttlMin, tokens, r.minTokens)) return next(e)
+    r.coldAsked = last
+    let pick = COLD_HOLD
+    try {
+      pick = await $.ui.ask(coldQuestion(now - last, r.ttlMin, tokens), {
+        options: [COLD_SEND, COLD_HANDOVER, COLD_HOLD],
+        header: 'Cold cache',
+      })
+    } catch {
+      // Dismissed, or no one could be asked: hold it; Enter again sends.
+    }
+    if (pick === COLD_SEND) return next(e)
+    $.clock.after(300, () => void restoreDraft($, e.text))
+    if (pick !== COLD_HANDOVER) return { drop: COLD_HELD }
+    // Hand over first: the same ask-save-clear the idle handover runs, with no resume,
+    // and the message waits in the box for the fresh session.
+    const id = await $.session.id()
+    r.idleAsked = true
+    r.coldDraft = e.text
+    if (id) await markAsked($, id)
+    $.clock.after(300, () => {
+      void $.prompt.submit({ text: COLD_HANDOVER_TEXT, asUser: true }).catch(async err => {
+        r.idleAsked = false
+        r.coldDraft = undefined
+        if (id) await markAsked($, id, 0)
+        $.ui.toast(`Handover refused: ${String(err)}. Your message is in the prompt box.`, { timeoutMs: 15000 })
+      })
+    })
+    return { drop: COLD_HANDING }
   })
 
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {

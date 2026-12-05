@@ -12,6 +12,19 @@
 import type { On } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
 import {
+  cacheLapsed,
+  coldAgo,
+  coldAtSubmit,
+  coldClearedText,
+  coldGuardMode,
+  coldQuestion,
+  COLD_HANDING,
+  COLD_HANDOVER,
+  COLD_HANDOVER_TEXT,
+  COLD_HELD,
+  COLD_HOLD,
+  COLD_SEND,
+  COLD_UNFILLED,
   idleClearedText,
   IDLE_HANDOVER_TEXT,
   IDLE_SMART_TEXT,
@@ -108,9 +121,33 @@ function world(on: On, env: Record<string, string> = {}) {
     await hold
     return { result: {}, text: '' }
   })
-  on('tool.call', { tool: 'AskUserQuestion' }, async () => {
-    await hold
-    return { result: {}, text: '' }
+  // A card the mod raises through $.ui.ask: the questions asked, and the label the
+  // user picks (null: dismissed, which rejects the ask). Unset, the call is held as
+  // an open question is.
+  const asks: string[] = []
+  let pick: string | null | undefined
+  on('tool.call', { tool: 'AskUserQuestion' }, async ($, e) => {
+    const qs = (e as unknown as { questions?: { question: string }[] }).questions ?? []
+    if (pick === undefined) {
+      await hold
+      return { result: {}, text: '' }
+    }
+    asks.push(...qs.map(q => q.question))
+    if (pick === null) throw new Error('dismissed')
+    const answers = Object.fromEntries(qs.map(q => [q.question, pick as string]))
+    return { result: { questions: qs, answers }, text: qs.map(q => `"${q.question}"="${pick}"`).join(', ') }
+  })
+  // The prompt box: what it holds, and every fill the mod made. noBox: a surface
+  // that draws none, so a fill is refused.
+  let box = ''
+  let noBox = false
+  const fills: string[] = []
+  on('prompt.read', async () => ({ value: { text: box, cursor: box.length } }))
+  on('prompt.fill', async ($, e) => {
+    if (noBox) return { isFilled: false, text: '', cursor: 0 }
+    box = e.text
+    fills.push(e.text)
+    return { isFilled: true, text: box, cursor: box.length }
   })
   on('tool.call', { tool: 'Bash' }, async () =>
     isError
@@ -181,6 +218,15 @@ function world(on: On, env: Record<string, string> = {}) {
     },
     nudge: (id: string) => {
       nudgedIds.add(id)
+    },
+    asks,
+    fills,
+    pick: (label: string | null | undefined) => {
+      pick = label
+    },
+    box: (text: string, none = false) => {
+      box = text
+      noBox = none
     },
     // The one state file the mod wrote, parsed.
     state: () => {
@@ -1373,5 +1419,236 @@ describe('idle handover', () => {
     await $.turn.complete(turn)
     await clock.advance(100 * S)
     expect(w.toasts).toEqual([])
+  })
+})
+
+// The cold-chat guard (#4284): a prompt typed after the cache already lapsed, which
+// the idle handover cannot catch when the machine slept through the lapse.
+// tdd-guard:allow - backfilled: the guard was written first from the mod API's own
+// types (prompt.submit drop, $.ui.ask, $.prompt.fill); the key cases were then seen
+// to fail by breaking the line of relay.ts each guards.
+describe('cold-chat guard', () => {
+  const S = 1000
+  const MIN = 60 * S
+  const cold = (more: Record<string, string | number> = {}) => ({
+    options: { relay: 'off', idle_handover: 'off', cold_guard: 'card', cache_ttl_minutes: 2, ...more },
+  })
+  const typed = (text: string, kind = 'composer') => ({ text, wait: false, origin: { kind } }) as never
+  const saved = { title: 'Ship it', repo: 'acme', next: 'Run the tests.' }
+
+  test('pure: lapsed only past the TTL after a reply; no reply is warm', () => {
+    expect(cacheLapsed(undefined, 10 * 60 * MIN, 60)).toBe(false)
+    expect(cacheLapsed(0, 60 * MIN - 1, 60)).toBe(false)
+    expect(cacheLapsed(0, 60 * MIN, 60)).toBe(true)
+    expect(cacheLapsed(0, 5 * MIN, 5)).toBe(true)
+  })
+
+  test('pure: cold needs the lapse and a large enough context', () => {
+    expect(coldAtSubmit(0, 61 * MIN, 60, 200_000, 100_000)).toBe(true)
+    expect(coldAtSubmit(0, 61 * MIN, 60, 99_999, 100_000)).toBe(false)
+    expect(coldAtSubmit(0, 61 * MIN, 60, undefined, 100_000)).toBe(false)
+    expect(coldAtSubmit(0, 59 * MIN, 60, 500_000, 100_000)).toBe(false)
+    expect(coldAtSubmit(undefined, 600 * MIN, 60, 500_000, 100_000)).toBe(false)
+  })
+
+  test('pure: the option is card or off, and the card states the cost', () => {
+    expect(['card', ' CARD ', 'on', '', undefined].map(coldGuardMode)).toEqual(['card', 'card', 'off', 'off', 'off'])
+    expect([coldAgo(30 * S), coldAgo(40 * MIN), coldAgo(119 * MIN), coldAgo(185 * MIN)]).toEqual(['1 min', '40 min', '119 min', '3 h'])
+    expect(coldQuestion(100 * MIN, 60, 126_400)).toContain('expired 40 min ago, so this message rereads all 126k tokens')
+    expect(coldQuestion(100 * MIN, 60, 126_400)).toMatch(/\?$/)
+  })
+
+  test('off by default: a cold prompt goes straight through', { options: { relay: 'off', idle_handover: 'off', cache_ttl_minutes: 2 } }, async ($, on) => {
+    const { w, clock, asks, pick } = world(on)
+    pick(COLD_SEND)
+    await $.turn.complete(turn)
+    await clock.advance(3 * MIN)
+    expect(await $.prompt.submit(typed('next step'))).toMatchObject({ text: 'next step' })
+    expect(asks).toEqual([])
+    expect(w.prompts).toEqual(['next step'])
+  })
+
+  test('inside the TTL: no card', cold(), async ($, on) => {
+    const { w, clock, asks, pick } = world(on)
+    pick(COLD_SEND)
+    await $.turn.complete(turn)
+    await clock.advance(119 * S)
+    await $.prompt.submit(typed('next step'))
+    expect(asks).toEqual([])
+    expect(w.prompts).toEqual(['next step'])
+  })
+
+  test('the first prompt of a session has no reply to lose: no card', cold(), async ($, on) => {
+    const { w, clock, asks, pick } = world(on)
+    pick(COLD_SEND)
+    await clock.advance(10 * MIN)
+    await $.prompt.submit(typed('hello'))
+    expect(asks).toEqual([])
+    expect(w.prompts).toEqual(['hello'])
+  })
+
+  test('a small context: no card', cold({ idle_min_tokens: 300000 }), async ($, on) => {
+    const { w, clock, asks, pick } = world(on)
+    pick(COLD_SEND)
+    await $.turn.complete(turn)
+    await clock.advance(3 * MIN)
+    await $.prompt.submit(typed('next step'))
+    expect(asks).toEqual([])
+    expect(w.prompts).toEqual(['next step'])
+  })
+
+  test('past the TTL: the card, and Send anyway sends it', cold(), async ($, on) => {
+    const { w, clock, asks, pick } = world(on)
+    pick(COLD_SEND)
+    await $.turn.complete(turn)
+    await clock.advance(3 * MIN)
+    expect(await $.prompt.submit(typed('next step'))).toMatchObject({ text: 'next step' })
+    expect(asks).toEqual([coldQuestion(3 * MIN, 2, 200_000)])
+    expect(w.prompts).toEqual(['next step'])
+  })
+
+  test('Hold it: not sent, back in the box, and Enter again sends with no card', cold(), async ($, on) => {
+    const { w, clock, asks, pick, fills } = world(on)
+    pick(COLD_HOLD)
+    await $.turn.complete(turn)
+    await clock.advance(3 * MIN)
+    expect(await $.prompt.submit(typed('next step'))).toEqual({ drop: COLD_HELD })
+    expect(w.prompts).toEqual([])
+    await clock.advance(300)
+    expect(fills).toEqual(['next step'])
+    expect(w.toasts).toEqual([])
+    await $.prompt.submit(typed('next step'))
+    expect(asks.length).toBe(1)
+    expect(w.prompts).toEqual(['next step'])
+  })
+
+  test('a dismissed card holds it the same way', cold(), async ($, on) => {
+    const { w, clock, pick, fills } = world(on)
+    pick(null)
+    await $.turn.complete(turn)
+    await clock.advance(3 * MIN)
+    expect(await $.prompt.submit(typed('next step'))).toEqual({ drop: COLD_HELD })
+    await clock.advance(300)
+    expect(fills).toEqual(['next step'])
+    expect(w.prompts).toEqual([])
+  })
+
+  test('a surface with no prompt box gets the message back in a toast', cold(), async ($, on) => {
+    const { w, clock, pick, box } = world(on)
+    pick(COLD_HOLD)
+    box('', true)
+    await $.turn.complete(turn)
+    await clock.advance(3 * MIN)
+    await $.prompt.submit(typed('next step'))
+    await clock.advance(300)
+    expect(w.toasts).toEqual([`${COLD_UNFILLED} next step`])
+  })
+
+  test('a lapse after a later reply asks again', cold(), async ($, on) => {
+    const { clock, asks, pick } = world(on)
+    pick(COLD_SEND)
+    await $.turn.complete(turn)
+    await clock.advance(3 * MIN)
+    await $.prompt.submit(typed('one'))
+    await $.turn.complete(turn)
+    await clock.advance(3 * MIN)
+    await $.prompt.submit(typed('two'))
+    expect(asks.length).toBe(2)
+  })
+
+  test('not for prompts the user did not type, or typed over a running turn', cold(), async ($, on) => {
+    const { w, clock, asks, pick } = world(on)
+    pick(COLD_HOLD)
+    await $.turn.complete(turn)
+    await clock.advance(3 * MIN)
+    await $.prompt.submit(typed('from a peer', 'peer'))
+    await $.prompt.submit(typed('a task finished', 'task-notification'))
+    await $.prompt.submit({ ...(typed('queued') as object), turnId: 't9' } as never)
+    expect(asks).toEqual([])
+    expect(w.prompts).toEqual(['from a peer', 'a task finished', 'queued'])
+  })
+
+  test('the VS Code panel (an SDK host) and Remote Control are the user too', cold(), async ($, on) => {
+    const { clock, asks, pick } = world(on)
+    pick(COLD_SEND)
+    await $.turn.complete(turn)
+    await clock.advance(3 * MIN)
+    await $.prompt.submit(typed('from vscode', 'sdk'))
+    await $.turn.complete(turn)
+    await clock.advance(3 * MIN)
+    await $.prompt.submit(typed('from my phone', 'bridge'))
+    expect(asks.length).toBe(2)
+  })
+
+  test('not in a session that is not interactive', cold(), async ($, on) => {
+    const { w, clock, asks, pick } = world(on)
+    pick(COLD_HOLD)
+    await $.session.start({ source: 'startup', cwd: '/repo', isInteractive: false } as never)
+    await $.turn.complete(turn)
+    await clock.advance(3 * MIN)
+    await $.prompt.submit(typed('next step'))
+    expect(asks).toEqual([])
+    expect(w.prompts).toEqual(['next step'])
+  })
+
+  test('a clear starts the new conversation warm: no card on its first prompt', cold(), async ($, on) => {
+    const { w, clock, asks, pick, nextSession } = world(on)
+    pick(COLD_HOLD)
+    await $.turn.complete(turn)
+    await clock.advance(3 * MIN)
+    await $.session.end(cleared)
+    nextSession('s2')
+    await $.prompt.submit(typed('fresh start'))
+    expect(asks).toEqual([])
+    expect(w.prompts).toEqual(['fresh start'])
+  })
+
+  test('Hand over first: asks for the handover, clears without resuming, and the message waits in the box', cold(), async ($, on) => {
+    const { w, clock, pick, fills, idleRecord } = world(on)
+    idleRecord(() => ({ ...saved, status: 'archived', loaded: true }))
+    pick(COLD_HANDOVER)
+    await $.turn.complete(turn)
+    await clock.advance(3 * MIN)
+    expect(await $.prompt.submit(typed('next step'))).toEqual({ drop: COLD_HANDING })
+    await clock.advance(300)
+    expect(fills).toEqual(['next step'])
+    expect(w.prompts).toEqual([COLD_HANDOVER_TEXT])
+    await relayOnce($, clock)
+    expect(w.commands).toEqual(['clear'])
+    expect(w.prompts).toEqual([COLD_HANDOVER_TEXT])
+    const text = coldClearedText({ ...saved, status: 'archived', loaded: true })
+    expect(text).toBe('Loaded "Ship it" after the handover. Your message is in the prompt box: press Enter to send it.')
+    expect(w.toasts.at(-1)).toBe(text)
+    expect(w.status.at(-1)).toBe(text)
+  })
+
+  test('Hand over first: the box emptied by the clear gets the message back', cold(), async ($, on) => {
+    const { clock, pick, fills, box, idleRecord } = world(on)
+    idleRecord(() => ({ ...saved, status: 'archived', loaded: true }))
+    pick(COLD_HANDOVER)
+    await $.turn.complete(turn)
+    await clock.advance(3 * MIN)
+    await $.prompt.submit(typed('next step'))
+    await clock.advance(300)
+    await $.tool.call({ tool: 'Bash', command: SAVE })
+    box('')
+    await $.turn.complete(turn)
+    await clock.advance(300)
+    await $.session.end(cleared)
+    await clock.advance(1000)
+    expect(fills).toEqual(['next step', 'next step'])
+  })
+
+  test('Hand over first: a handover turn that saved nothing says so and clears nothing', cold(), async ($, on) => {
+    const { w, clock, pick } = world(on)
+    pick(COLD_HANDOVER)
+    await $.turn.complete(turn)
+    await clock.advance(3 * MIN)
+    await $.prompt.submit(typed('next step'))
+    await clock.advance(300)
+    await $.turn.complete(turn)
+    await clock.advance(5000)
+    expect(w.commands).toEqual([])
+    expect(w.toasts.at(-1)).toBe('No handover was saved. Your message is in the prompt box.')
   })
 })

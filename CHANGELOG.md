@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Ask before a cold reread (off by default).** Set the new `cold_guard` option to `card` and a
+  message sent after the prompt cache has already expired (the machine slept, or the window was
+  closed), in a context of at least `idle_min_tokens`, opens a card first: send it anyway, hand over
+  first (save a handover and clear, with your message kept in the prompt box), or hold it. The idle
+  handover cannot catch this case: it acts before the cache expires, and only while the machine is awake.
 - **Browser notices stay out of your rulings.** A browser extension's instructions and its
   "Browser disconnected" notice reach Claude as if you had typed them, and were saved in
   "Rulings from the user". They are now skipped; what you typed after one is kept.
