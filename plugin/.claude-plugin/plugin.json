@@ -54,6 +54,12 @@
       "min": 10000,
       "max": 1000000
     },
+    "cold_guard": {
+      "type": "string",
+      "title": "Cold-chat guard: ask before a cold reread",
+      "description": "When you send a message after the prompt cache has already expired (the machine slept, or the window was closed) and the context is at least idle_min_tokens, a card asks first: send it anyway, hand over first (save a handover and clear, with your message kept in the prompt box), or hold it. Asked once per expiry, so a held message sent again goes through. card turns it on; anything else is off.",
+      "default": "off"
+    },
     "status_line": {
       "type": "boolean",
       "title": "Status line",

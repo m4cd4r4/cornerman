@@ -365,6 +365,29 @@ last check is over 60 seconds), and always when `cache_ttl_minutes` is under 10.
 difference between clock readings, so a laptop that slept is judged by the real time that passed.
 State starts over on every session end, on compaction and on a new session start.
 
+### Cold-chat guard: after the cache expired
+
+The idle handover acts before the cache expires, so it cannot help when the machine slept through
+that point or the window was closed. The next message then pays the full rewrite with no warning.
+Set `cold_guard` to `card` (it is `off` by default) and the relay mod checks each message you send:
+
+- the session is interactive, and the message is one you sent (typed, from the VS Code panel or
+  through Remote Control), not a slash command, not typed while a turn runs, and not one a plugin,
+  a peer session or a background task sent;
+- the last main-thread reply that finished normally ended at least `cache_ttl_minutes` ago;
+- the context is at least `idle_min_tokens`.
+
+Then a card asks first, with the time since the cache expired and the context size:
+
+- **Send anyway** sends it, and the full rewrite is paid as before.
+- **Hand over first** asks Claude for a handover and clears without continuing, as `auto` does.
+  Writing the handover pays the rewrite once; the fresh session then starts small. Your message is
+  put back in the prompt box, to send once the handover has loaded.
+- **Hold it** (or closing the card) puts your message back in the prompt box, unsent.
+
+The card is asked once per expiry: a held message sent again goes through. Where the surface has
+no prompt box to put a message back in, a toast shows the message instead.
+
 ## Claude Code on the web (opt-in)
 
 A cloud session's home folder, and the store in it, is not kept between sessions. With
