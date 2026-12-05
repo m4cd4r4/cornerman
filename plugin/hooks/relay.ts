@@ -177,10 +177,7 @@ export function coldAgo(ms: number): string {
 
 export function coldQuestion(idleMs: number, ttlMin: number, tokens: number): string {
   const k = Math.round(tokens / 1000)
-  return (
-    `The prompt cache expired ${coldAgo(idleMs - ttlMin * 60_000)} ago, so this message rereads all ${k}k tokens of context at the full price. ` +
-    `${COLD_HANDOVER} saves a handover and clears, and your message waits in the prompt box. Send it now?`
-  )
+  return `The prompt cache expired ${coldAgo(idleMs - ttlMin * 60_000)} ago, so this message rereads all ${k}k tokens at the full price. Send it now?`
 }
 
 export const COLD_HELD = 'Not sent. Your message is back in the prompt box: press Enter to send it, with no card this time.'

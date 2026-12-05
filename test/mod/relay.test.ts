@@ -1454,8 +1454,9 @@ describe('cold-chat guard', () => {
   test('pure: the option is card or off, and the card states the cost', () => {
     expect(['card', ' CARD ', 'on', '', undefined].map(coldGuardMode)).toEqual(['card', 'card', 'off', 'off', 'off'])
     expect([coldAgo(30 * S), coldAgo(40 * MIN), coldAgo(119 * MIN), coldAgo(185 * MIN)]).toEqual(['1 min', '40 min', '119 min', '3 h'])
-    expect(coldQuestion(100 * MIN, 60, 126_400)).toContain('expired 40 min ago, so this message rereads all 126k tokens')
-    expect(coldQuestion(100 * MIN, 60, 126_400)).toMatch(/\?$/)
+    expect(coldQuestion(100 * MIN, 60, 126_400)).toBe(
+      'The prompt cache expired 40 min ago, so this message rereads all 126k tokens at the full price. Send it now?',
+    )
   })
 
   test('off by default: a cold prompt goes straight through', { options: { relay: 'off', idle_handover: 'off', cache_ttl_minutes: 2 } }, async ($, on) => {
