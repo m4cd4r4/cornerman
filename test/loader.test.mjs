@@ -171,7 +171,9 @@ describe("SessionStart hook", () => {
     expect(listWaiting(root, key)).toHaveLength(0);
     // Claude Code does not always draw systemMessage after /clear (Linux, tmux,
     // 2026-09-28), so Claude's first reply is told to name the handover as well.
-    expect(out.hookSpecificOutput.additionalContext).toContain('open your first reply with this one line, then carry on: Resuming handover "Ship it".');
+    // Before any tool call: a session told to make a progress-tool call first otherwise
+    // writes a status line first and the opener late or never (field audit 2026-12-05).
+    expect(out.hookSpecificOutput.additionalContext).toContain('write this one line before your first tool call of any kind, then carry on: Resuming handover "Ship it".');
     // Silent again for a real later session. An immediate re-run is the twin of
     // the same /clear and re-emits instead; that pair is covered below.
     expect(run({ cwd: repo }, { env, now: new Date(Date.now() + 60_000) })).toBeNull();

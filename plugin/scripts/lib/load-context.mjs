@@ -125,7 +125,11 @@ export function loadedParts({ root, load, top, branch, now, loadedAt = now, sess
       // sessions hold rulings and known mistakes the body only points at.
       `Before your first action, open every file listed under its "Read first" heading (a pointer you do not open carries nothing), ` +
       `and treat every item under "Decided, not yet applied", "Open questions" and "Carried forward" as open work, not background. ` +
-      `The user may not have seen the load notice, so open your first reply with this one line, then carry on: ` +
+      // Field audit 2026-12-05: with "open your first reply with this line", 28 of 115
+      // loads put tool calls first (all 28 a progress-tool call another plugin asks to
+      // come first), then a mid-work status line, and the opener came later or never.
+      // Text-first loads printed it 48 of 48. Text before a tool call breaks no such rule.
+      `The user may not have seen the load notice, so write this one line before your first tool call of any kind, then carry on: ` +
       OPENER(load.meta.title);
   const body = load.body.trim();
   const context = [`${preamble}\n\n${body}`];
