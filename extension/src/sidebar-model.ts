@@ -2,7 +2,7 @@
 // no I/O, so vitest runs it directly. Every string here comes from handover data or
 // from the labels the tree views already used.
 import type { StoredHandover } from "../../plugin/packages/store/store.mjs";
-import { loadedAge, loadedHere, shortAge, treeGroups } from "../../plugin/packages/store/view.mjs";
+import { loadedAge, shortAge, treeGroups } from "../../plugin/packages/store/view.mjs";
 import { normalisePath } from "../../plugin/packages/store/schema.mjs";
 import { stamp, type Lane, type NextUp } from "../../plugin/packages/store/lanes.mjs";
 import { summary, type ArtifactKind, type Capture } from "../../plugin/packages/store/artifacts.mjs";
@@ -241,10 +241,8 @@ export function pageJson(model: { sections?: SectionModel[] } & Record<string, u
   return modelJson({ ...model, sections: model.sections.map((s) => (s.groups ? { ...s, rows: undefined } : s)) });
 }
 
-/** Top to bottom: what is waiting for a person, then what a session loaded, then the rest. */
-const ORDER = ["current", "other", "loaded", "stale", "archived"];
-/** Right after /clear, what this window just resumed comes first. */
-const LOADED_FIRST = ["loaded", "current", "other", "stale", "archived"];
+/** Top to bottom: what is waiting in this repo, then what a session loaded, then the rest. */
+const ORDER = ["current", "loaded", "other", "stale", "archived"];
 /** Finished or old: closed until opened, so a thousand archived rows cost one line. */
 const COLLAPSED = new Set(["stale", "archived"]);
 
@@ -273,10 +271,8 @@ export function handoverSections(
   records: StoredHandover[],
   opts: { repoPath: string; roots: string[]; now: Date; showArchived: boolean; captures?: Map<string, Capture> },
 ): SectionModel[] {
-  // Loaded leads only when one is from the open repo or its worktrees; another
-  // project's load stays below what is waiting here.
-  const order = loadedHere(records, opts) ? LOADED_FIRST : ORDER;
-  const groups = treeGroups(records, opts).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  // Loaded is second: below what is waiting in this repo, above other repos.
+  const groups = treeGroups(records, opts).sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
   const sections = groups.map((g) => ({
     id: g.id,
     label: g.label,

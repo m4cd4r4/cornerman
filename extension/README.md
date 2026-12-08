@@ -19,7 +19,7 @@ claude plugin install cornerman@cornerman
 ## What it gives you
 
 - A **Handovers** sidebar, grouped into Current repo, Other repos and Stale.
-- A **Loaded** group at the top lists the handovers loaded in the last 24 hours. Click
+- A **Loaded** group, second after Current repo, lists the handovers loaded in the last 24 hours. Click
   one to open its readable copy.
 - **Resume** opens a Claude Code tab with that handover's prompt pre-filled and
   not submitted, so you read it before you send it.

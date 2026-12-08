@@ -481,7 +481,7 @@ your remote is read, never written, and `~/.cornerman` is never opened.
 A separate extension in [`extension/`](../extension/README.md) gives you a **Handovers**
 sidebar: browse every handover grouped into current repo, other repos and stale, pin one to
 keep it out of the timers, and resume one into a Claude Code tab with the prompt pre-filled and
-unsent. A **Loaded** group at the top lists the handovers loaded in the last 24 hours, and
+unsent. A **Loaded** group, second after Current repo, lists the handovers loaded in the last 24 hours, and
 opens the readable copy. It reads and writes the same store as the plugin.
 
 Two status-bar items follow the Claude session in that window. A **context pie** fills
