@@ -1,6 +1,6 @@
 {
   "name": "cornerman",
-  "version": "0.7.5",
+  "version": "0.7.6",
   "private": true,
   "type": "module",
   "description": "Claude Code plugin: write a handover, clear, and resume in a fresh context.",

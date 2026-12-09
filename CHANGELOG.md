@@ -1,7 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.7.6
 
+- **The sidebar draws again.** Since 0.7.3 the Handovers and Worktrees views in the VS Code
+  extension stayed blank: the page script stopped on an error before drawing anything. Both
+  views draw again (#241).
+- **Loaded comes second in the sidebar.** The Loaded group now sits below Current repo instead
+  of above it. In a repo with no waiting handovers, Loaded is still the first group shown (#240).
 - **Ask before a cold reread (off by default).** Set the new `cold_guard` option to `card` and a
   message sent after the prompt cache has already expired (the machine slept, or the window was
   closed), in a context of at least `idle_min_tokens`, opens a card first: send it anyway, hand over
@@ -13,6 +18,10 @@
 - **The "Resuming handover" line comes first again.** When another plugin asks Claude to make a
   tool call first, the line naming the loaded handover often came after a status line, or not at
   all. Claude is now asked to write it before any tool call.
+- **A budget on a headless run is no longer reached at half the spend.** A resumed session
+  reports its whole cost, so the runner counted the part before the pause twice and
+  `--total-budget-usd` stopped the run at about half the real spend. It now adds only what the
+  resume added (#232).
 
 ## 0.7.5
 
