@@ -88,24 +88,26 @@ describe("rowOf", () => {
 describe("handoverSections", () => {
   const opts = { repoPath: "I:/Scratch/cornerman", roots: [], now: NOW, showArchived: false };
 
-  it("puts waiting groups above a Loaded handover from another repo, then Stale", () => {
+  it("puts Loaded second: below Current repo, above Other repos and Stale", () => {
     const records = [
       rec({ id: "l", status: "archived", archivedAt: ago(60_000), archivedBy: { via: "hook" }, repoPath: "I:/Scratch/elsewhere", repo: "elsewhere" }),
       rec({ id: "c" }),
       rec({ id: "o", repoPath: "I:/Scratch/other", repo: "other" }),
       rec({ id: "s", createdAt: ago(40 * D) }),
     ];
-    expect(handoverSections(records, opts).map((s) => s.label)).toEqual(["Current repo", "Other repos", "Loaded", "Stale"]);
+    expect(handoverSections(records, opts).map((s) => s.label)).toEqual(["Current repo", "Loaded", "Other repos", "Stale"]);
   });
 
-  it("puts Loaded first when the loaded handover is from this repo or its worktrees", () => {
+  it("keeps Loaded second when the loaded handover is from this repo or its worktrees", () => {
     const loaded = (id, repoPath) => rec({ id, status: "archived", archivedAt: ago(60_000), archivedBy: { via: "hook" }, repoPath });
     const waiting = [rec({ id: "c" }), rec({ id: "o", repoPath: "I:/Scratch/other", repo: "other" })];
     const order = (records, o = opts) => handoverSections(records, o).map((s) => s.id);
-    expect(order([...waiting, loaded("l", "I:/Scratch/cornerman")])).toEqual(["loaded", "current", "other"]);
+    expect(order([...waiting, loaded("l", "I:/Scratch/cornerman")])).toEqual(["current", "loaded", "other"]);
     // A sibling worktree counts when the caller passes it in roots.
     const sibling = "I:/Scratch/cornerman-sidebar";
-    expect(order([...waiting, loaded("l", sibling)], { ...opts, roots: [sibling] })).toEqual(["loaded", "current", "other"]);
+    expect(order([...waiting, loaded("l", sibling)], { ...opts, roots: [sibling] })).toEqual(["current", "loaded", "other"]);
+    // With nothing waiting in this repo, Current repo drops out and Loaded is the first group shown.
+    expect(order([waiting[1], loaded("l", "I:/Scratch/cornerman")])).toEqual(["loaded", "other"]);
   });
 
   it("drops the heading when one group stands alone, but never Loaded's", () => {

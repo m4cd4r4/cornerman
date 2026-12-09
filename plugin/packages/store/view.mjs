@@ -93,8 +93,8 @@ export function recentlyLoaded(records, { now = new Date(), withinMs = LOADED_WI
 }
 
 /**
- * The groups the sidebar shows, top to bottom. Loaded comes first and shows
- * whatever `showArchived` says: it is what a person looks for after /clear. Its
+ * The groups the sidebar shows. Loaded shows whatever `showArchived` says: it is
+ * what a person looks for after /clear. The sidebar orders the groups itself. Its
  * handovers are archived, so with archived shown they appear in Archived too.
  */
 export function treeGroups(records, { repoPath = "", roots = [], now = new Date(), showArchived = false } = {}) {
