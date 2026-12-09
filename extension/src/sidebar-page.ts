@@ -233,6 +233,7 @@ function items(m) {
   return out;
 }
 
+const tree = h("div", { role: "tree", id: "tree" });
 const search = h("input", { class: "search", type: "search", "aria-label": "Search", placeholder: "Search", value: st.q, on: { input: (e) => { st.q = e.target.value; persist(); post({ type: "search", q: st.q }); } } });
 const searchbar = h("div", { class: "searchbar" }, search);
 document.body.append(tree);
