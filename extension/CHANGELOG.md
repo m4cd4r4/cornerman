@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.6
+
+- **The sidebar draws again.** Since 0.7.3 the Handovers and Worktrees views stayed blank: the
+  page script stopped on an error before drawing anything. Both views draw again (#241).
+- **Loaded comes second.** The Loaded group now sits below Current repo instead of above it. In
+  a repo with no waiting handovers, Loaded is still the first group shown (#240).
+
 ## 0.7.5
 
 - **Your last answer is still there after a clear.** After a `/clear` (by hand or by a relay),
