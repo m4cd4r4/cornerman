@@ -45,8 +45,11 @@ export async function prMerged(record, run = ghJson) {
  */
 export async function archiveMerged({ root = storeRoot(), now = new Date(), isMerged = prMerged } = {}) {
   const archived = [];
-  for (const record of listAll(root)) {
-    if (record.status !== "waiting" || record.pinned || record.machine !== hostname()) continue;
+  // A `where` lets the record index rule out every other record without opening it:
+  // this runs at each window start, and reading all of them took seconds.
+  const mine = (r) => r.status === "waiting" && !r.pinned && r.machine === hostname();
+  for (const record of listAll(root, { where: mine })) {
+    if (!mine(record)) continue;
     let merged = false;
     try {
       merged = await isMerged(record);
