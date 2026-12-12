@@ -10,3 +10,6 @@ site/shots/
 site/.brave-shot/
 docs/media/src/.brave-render/
 docs/media/src/.frames/
+
+# figure scripts (docs/img/*.py)
+__pycache__/

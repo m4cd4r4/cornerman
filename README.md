@@ -1,14 +1,20 @@
-<a href="https://macdaraomurchu.com/products/cornerman/"><img src="docs/img/hero-card.webp" alt="The Cornerman page, with a film playing on a loop: a cartoon cat at its desk gorges on context, slows down and types worse. A handover lifts the load, and the cat works lighter and brighter, with its links and lists in order." width="640"></a>
-
 <a href="https://marketplace.visualstudio.com/items?itemName=macdara.cornerman"><img alt="VS Code extension" src="https://img.shields.io/badge/VS%20Code-extension-262626?style=flat-square&labelColor=0a0a0a"></a> <a href="#install"><img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude%20Code-plugin-262626?style=flat-square&labelColor=0a0a0a"></a> <a href="https://open-vsx.org/extension/macdara/cornerman"><img alt="Open VSX" src="https://img.shields.io/badge/Open%20VSX-Cursor%2C%20VSCodium-262626?style=flat-square&labelColor=0a0a0a"></a> <a href="https://github.com/m4cd4r4/cornerman/actions/workflows/test.yml"><img alt="Tests on Windows, macOS and Linux" src="https://img.shields.io/github/actions/workflow/status/m4cd4r4/cornerman/test.yml?branch=main&style=flat-square&label=tests&labelColor=0a0a0a"></a> <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-262626?style=flat-square&labelColor=0a0a0a"></a>
 
 [Product page](https://macdaraomurchu.com/products/cornerman/) · [Install](#install) · [Features](#features) · [Changelog](CHANGELOG.md)
 
 The longer a Claude Code chat gets, the more each message costs, because Claude reads the whole chat again every time. Clearing it starts you fresh, but the new chat has no idea what you were working on.
 
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/img/teaser-narrow.png">
+  <img src="docs/img/teaser.png" width="100%" alt="A sketch titled Each clear starts the next message cheap again. One bar per message. Each bar has a small grey part at the bottom, your new message, and an amber part above it, re-reading the chat so far, which grows with every message, so the bars climb. After the seventh message a teal dashed line marks a handover and clear. The next bar drops back to a short one: the grey new message plus a thin teal slice, the handover note, read in place of the old chat. The climb then starts again from there. A grey dashed line labelled with no clear carries the old climb on, and a bracket between it and the last bar marks the gap as not re-read. On the right, a card numbered 4, The handover, shows a real note's headings: Cart totals rounding, Goal, Next action, State, Decisions already made, Do not. Below it, a card titled Left on screen lists a table, Rounding cases, a list, Receipt checks, and a path, src/cart.js. The sketch has no numbers on it.">
+</picture>
+
 When a Claude Code chat gets long, Cornerman saves a handover, clears the chat and carries on by itself, up to the number of clears you set. Tables, lists, links and paths from the cleared chat stay one click away.
 
-<img src="docs/img/real-view.webp" alt="The whole run playing on a loop in VS Code: the chat fills, the handover is saved, Cornerman clears the chat, the fresh chat carries on, and the loaded handover opens onto what was left on screen." width="900">
+1. **Nudge: a reminder before the chat gets heavy.** Past a size you choose, 250k tokens by default, Claude is asked to save a handover.
+2. **Relay: it clears and carries on by itself.** After the save, Cornerman clears the chat and the fresh chat continues from the handover, up to the number of clears you allow.
+3. **Idle: a handover before the cache runs out.** If you step away, it hands over while the prompt cache is still warm, so your first message back does not pay to rewrite the whole chat.
+4. **Handover: the thread survives the clear.** A short note of the goal, the next action, where things stand, the decisions made and what already failed, plus the tables, lists, links and paths left on screen.
 
 ## Install
 
@@ -33,11 +39,20 @@ It is also on [Open VSX](https://open-vsx.org/extension/macdara/cornerman) for V
 
 A pie in the VS Code status bar shows how full the chat is. Nothing else happens until the chat reaches 250k tokens. To see a handover sooner, hover the pie and click Hand over now.
 
----
+## How it works
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/img/how-it-works-narrow.png">
+  <img src="docs/img/how-it-works.png" width="100%" alt="A diagram titled cornerman plugs into Claude Code without changing it. On the left, a card for cornerman lists its parts, one per row: the Stop and PostToolUse hooks, the relay mod, the relay mod's idle timer, and the SessionEnd hook, with the store, ~/.cornerman, holding the handovers at the bottom. On the right, a card for Claude Code, marked unchanged, has four matching rows, each joined to its part by an arrow in its own colour. 1, Nudge, amber, past the nudge size: asks Claude to save a handover. 2, Relay, blue, when the turn ends: /clear, then continues. 3, Idle, purple, before the cache expires: hands over while the cache is warm. 4, Left on screen, teal, after the clear: tables, lists and paths one click away. A teal dashed arrow runs from Claude Code back to the store, labelled the handover, and what was on screen. Below the store, the VS Code extension reads the store.">
+</picture>
+
+Each part acts at its own moment. The handovers are plain text in `~/.cornerman`, and after `/clear` the SessionStart hook loads the waiting one into the fresh chat. Every hook, setting and file: [How it works](docs/HOW-IT-WORKS.md).
 
 ## Watch a handover run
 
 The context fills, Claude saves a handover, and the fresh session carries on from it.
+
+<img src="docs/img/real-view.webp" alt="The whole run playing on a loop in VS Code: the chat fills, the handover is saved, Cornerman clears the chat, the fresh chat carries on, and the loaded handover opens onto what was left on screen." width="900">
 
 **1. The chat fills**
 
@@ -58,40 +73,6 @@ The context fills, Claude saves a handover, and the fresh session carries on fro
 **5. Open what was on screen**
 
 <img src="docs/img/step-5.webp" alt="The sidebar, outlined: the loaded handover is open, listing a table, a list, two links, a path and the last screen before the clear." width="900">
-
-## Get back what was on screen
-
-Tables, lists, links and paths from the cleared chat sit under each handover, one click away.
-
-## Context counter
-
-How full the chat is, filling towards the nudge size. Hover it to see which handover the tab loaded.
-
-<img src="docs/img/counter.webp" alt="The status bar with the pie outlined at 204k of 250k, on amber. Its hover card shows the nudge size, the relay's clears, the loaded handover, the tokens read, and links to open the handover, the relay log, the nudge size, hand over now, and the idle mode." width="900">
-
-## Idle smart
-
-What happens while you are away. Off, toast, smart or auto.
-
-<img src="docs/img/idle.webp" alt="The picker Idle handover for this tab, opened from the status bar item idle smart, outlined. Off does nothing while you are away. Toast shows a message before the prompt cache expires. Smart writes a handover and clears, unless the work is finished. Auto writes a handover and clears before the prompt cache expires." width="900">
-
-## Relay
-
-The window's clears left. Click to change them.
-
-<img src="docs/img/relay.webp" alt="The picker Relay for this tab, opened from the status bar item relay 1 of 3, outlined. The choices are off, 2, 3, 5, 10, 15 and unlimited." width="900">
-
-## Resume
-
-Opens a Claude Code tab with the handover typed into the prompt box.
-
-<img src="docs/img/resume.webp" alt="The Handovers view. The row Build the README and webpage, outlined, shows its buttons on hover, and the play button shows the tooltip Resume." width="700">
-
-## Worktrees
-
-Lists the repo's git worktrees and opens each in its own window.
-
-<img src="docs/img/worktrees.webp" alt="The Worktrees view lists docs/readme-rebuild, feat/hide-research and main. The first row, outlined, shows its buttons on hover, with the tooltip Open worktree window." width="700">
 
 ## Why not auto-compaction?
 
@@ -119,8 +100,6 @@ When a chat gets full, Claude Code's auto-compaction squeezes it into a summary 
 
 - `/cornerman:handover` saves a short note: the goal, the next action, where things stand, the decisions made and what already failed.
 - The fresh session loads the note after `/clear`.
-- **Nudge**: past a size you choose, Claude is asked to save a handover.
-- **Relay**: it saves, clears and carries on, up to the number of clears you allow.
 - Each handover belongs to the Claude Code window that wrote it.
 - Handovers are plain text in `~/.cornerman`. Open them, change them or paste them into another chat.
 
