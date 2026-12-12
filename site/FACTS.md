@@ -14,11 +14,11 @@ writes. F90 to F97 are written by buildstats.mjs.
 
 ## index.html: hero and install commands
 
-F1 | page: "claude plugin marketplace add https://github.com/m4cd4r4/cornerman" | source: "claude plugin marketplace add https://github.com/m4cd4r4/cornerman" | README.md:18
-F2 | page: "claude plugin install cornerman@cornerman --config relay=10" | source: "claude plugin install cornerman@cornerman" | README.md:19 | source: "for example `--config relay=10`" | docs/HOW-IT-WORKS.md:238
-F3 | page: "claude plugin install cornerman@cornerman" | source: "claude plugin install cornerman@cornerman" | README.md:19
+F1 | page: "claude plugin marketplace add https://github.com/m4cd4r4/cornerman" | source: "claude plugin marketplace add https://github.com/m4cd4r4/cornerman" | README.md:24
+F2 | page: "claude plugin install cornerman@cornerman --config relay=10" | source: "claude plugin install cornerman@cornerman" | README.md:25 | source: "for example `--config relay=10`" | docs/HOW-IT-WORKS.md:238
+F3 | page: "claude plugin install cornerman@cornerman" | source: "claude plugin install cornerman@cornerman" | README.md:25
 F4 | page: "A free, open-source Claude Code plugin." | source: "A free, open-source plugin for Claude Code" | docs/media/src/cards.html:117
-F5 | page: "Relay on, in your terminal:" | source: "Plugin (in your terminal):" | README.md:15 | source: "claude plugin install cornerman@cornerman" | README.md:19 | source: "for example `--config relay=10`" | docs/HOW-IT-WORKS.md:238
+F5 | page: "Relay on, in your terminal:" | source: "Plugin (in your terminal):" | README.md:21 | source: "claude plugin install cornerman@cornerman" | README.md:25 | source: "for example `--config relay=10`" | docs/HOW-IT-WORKS.md:238
 
 ## Build stats (written by site/buildstats.mjs; `value:` is the figure it wrote)
 
@@ -49,15 +49,15 @@ F18 | page: "Three steps: save a handover, /clear, carry on." | source: "By hand
 
 ## index.html: fallback feed in the media box (with the relay on)
 
-F62 | page: "# with the relay on, context passes the nudge size" | source: "past a size you choose, Claude is asked to save a handover." | README.md:122
+F62 | page: "# with the relay on, context passes the nudge size" | source: "Past a size you choose, 250k tokens by default, Claude is asked to save a handover." | README.md:14
 F63 | page: "cornerman: context is about 182k tokens (nudge at 180k)." | source: "cornerman: context is about 182k tokens (nudge at 180k)." | docs/HOW-IT-WORKS.md:276
-F64 | page: "# Claude is asked to save a handover" | source: "Claude is asked to save a handover" | README.md:122
+F64 | page: "# Claude is asked to save a handover" | source: "Claude is asked to save a handover" | README.md:14
 F65 | page: "# the plugin runs /clear when the turn ends" | source: "cornerman runs `/clear` when the turn ends" | docs/HOW-IT-WORKS.md:286
 F60 | page: "Replay of the run that built this page." | source: "Caption under the box: "Replay of the run that built this page."" | TASK.md: Media box
 
 ## index.html: the relay
 
-F20 | page: "Past a size you choose, Claude saves a handover and the plugin runs /clear when the turn ends." | source: "past a size you choose, Claude is asked to save a handover." | README.md:122 | source: "After Claude saves a handover, cornerman runs `/clear` when the turn ends" | docs/HOW-IT-WORKS.md:285
+F20 | page: "Past a size you choose, Claude saves a handover and the plugin runs /clear when the turn ends." | source: "Past a size you choose, 250k tokens by default, Claude is asked to save a handover." | README.md:14 | source: "After Claude saves a handover, cornerman runs `/clear` when the turn ends" | docs/HOW-IT-WORKS.md:285
 F21 | page: "On by default. Needs Claude Code 2.1.275 or later; works in a terminal and in the VS Code chat panel." | source: "They belong to the nudge, the relay and the idle handover, which are all on by default." | docs/HOW-IT-WORKS.md:246 | source: "It needs Claude Code 2.1.275 or later; an older build ignores it" | docs/HOW-IT-WORKS.md:292 | source: "It works in a terminal and in the VS Code chat panel." | docs/HOW-IT-WORKS.md:293
 F23 | page: "plugin default, 180k (this run's setting is not recorded)" | source: "The default nudge size is now 250k tokens (was 180k)." | CHANGELOG.md:198
 F25 | page: "{sessions} sessions. Peaks: {peakLo} to {peakHi} tokens." | source: "var vals = { sessions: String(run.sessions.length), peakLo: kTok(Math.min.apply(null, peaks)), peakHi: kTok(Math.max.apply(null, peaks)) };" | site/app.js:185
@@ -81,10 +81,10 @@ F40 | page: "Source: STATUS.md. As of 2026-10-05, scripts/measure.mjs is on the 
 F42 | page: "Manual, relay and nudge off: /cornerman:handover, /clear, go." | source: "By hand, with the relay off: `/cornerman:handover`, `/clear`, `go`." | plugin/README.md:17 | source: "--config auto_nudge=false" | docs/HOW-IT-WORKS.md:232
 F413 | page: "claude plugin install cornerman@cornerman --config auto_nudge=false --config relay=off" | source: "claude plugin install cornerman@cornerman --config auto_nudge=false" | docs/HOW-IT-WORKS.md:232 | source: "The third plugin option, `relay`, is `off`" | docs/HOW-IT-WORKS.md:237
 F43 | page: "Optional: VS Code extension; needs the plugin." | source: "## The VS Code sidebar (optional)" | docs/HOW-IT-WORKS.md:479 | source: "It needs that plugin." | extension/README.md:12
-F44 | page: "code --install-extension macdara.cornerman" | source: "code --install-extension macdara.cornerman" | README.md:27
+F44 | page: "code --install-extension macdara.cornerman" | source: "code --install-extension macdara.cornerman" | README.md:33
 F256 | page: "Marketplace, Open VSX, releases." | source: "Install it from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=macdara.cornerman)" | docs/HOW-IT-WORKS.md:497 | source: "or [Open VSX](https://open-vsx.org/extension/macdara/cornerman):" | docs/HOW-IT-WORKS.md:498 | source: "# Changelog" | CHANGELOG.md:1
 F46 | page: "Handovers are plain text files on your disk, in ~/.cornerman. Nothing is sent anywhere unless you turn on sync (to your own private git remote) or web mode (for Claude Code on the web). Keep secrets out of them." | source: "Handovers are plain text files on your disk, in `~/.cornerman`." | plugin/README.md:29 | source: "**Network: nothing by default.**" | plugin/README.md:30 | source: "pushes and pulls the store to a private git remote that you set up" | plugin/README.md:31 | source: "for Claude Code on the web" | plugin/README.md:32 | source: "Keep secrets out of them." | plugin/README.md:29
-F47 | page: "Node 18 or later and git. On Windows, Claude Code runs plugin hooks through Git Bash, which comes with Git for Windows." | source: "You need Node 18 or later and git." | README.md:22 | source: "On Windows, Claude Code runs plugin hooks through Git Bash, which comes with Git for Windows." | README.md:22
+F47 | page: "Node 18 or later and git. On Windows, Claude Code runs plugin hooks through Git Bash, which comes with Git for Windows." | source: "You need Node 18 or later and git." | README.md:28 | source: "On Windows, Claude Code runs plugin hooks through Git Bash, which comes with Git for Windows." | README.md:28
 F48 | page: "The relay needs Claude Code 2.1.275 or later and works in a terminal and in the VS Code chat panel." | source: "It needs Claude Code 2.1.275 or later; an older build ignores it" | docs/HOW-IT-WORKS.md:292 | source: "It works in a terminal and in the VS Code chat panel." | docs/HOW-IT-WORKS.md:293
 F49 | page: "When it uses up its clears for that Claude Code window, or when two continued sessions in a row make no new commit (outside a git repo, only the count applies). It says why. When the task is finished, Claude ends without a handover, so there is nothing to continue." | source: "It stops, and says so, at its count, or when two continued sessions in a row make no new commit (outside a git repo, only the count applies)." | docs/HOW-IT-WORKS.md:288 | source: "end without a handover when the task is finished, so there is nothing to continue." | docs/HOW-IT-WORKS.md:290
 F45 | page: "It stays out of the way for a subagent's save, a failed save, an interrupted turn and headless runs." | source: "It stays out of the way for a subagent's save, a failed save, an interrupted turn and headless runs" | CHANGELOG.md:299
@@ -134,14 +134,14 @@ F136 | page: "Claude writes a handover" | source: "A handover is a short note ab
 F137 | page: "you ask, or the nudge does" | source: "By hand, with the relay off: `/cornerman:handover`, `/clear`, `go`." | plugin/README.md:17 | source: "when the chat's context passes **Nudge at** (250k tokens by default), Claude is asked to save a handover" | plugin/README.md:21
 F138 | page: "you type it" | source: "By hand, with the relay off: `/cornerman:handover`, `/clear`, `go`." | plugin/README.md:17
 F139 | page: "or the plugin, with the relay on" | source: "cornerman runs `/clear` when the turn ends" | docs/HOW-IT-WORKS.md:286
-F140 | page: "load" | source: "The fresh session loads the note after `/clear`." | README.md:121
-F141 | page: "the fresh session loads it" | source: "The fresh session loads the note after `/clear`." | README.md:121
+F140 | page: "load" | source: "The fresh session loads the note after `/clear`." | README.md:102
+F141 | page: "the fresh session loads it" | source: "The fresh session loads the note after `/clear`." | README.md:102
 F142 | page: "carry on" | source: "The fresh chat loads the handover and carries on." | plugin/README.md:15
 F143 | page: "Claude works and the chat grows." | source: "When a Claude Code chat gets long" | README.md:9
-F144 | page: "With the nudge on, past the size you set, the plugin asks Claude to save a handover." | source: "past a size you choose, Claude is asked to save a handover." | README.md:122 | source: "when the chat's context passes **Nudge at** (250k tokens by default), Claude is asked to save a handover" | plugin/README.md:21
-F145 | page: "Claude saves a handover: you type /cornerman:handover, or the nudge asks." | source: "By hand, with the relay off: `/cornerman:handover`, `/clear`, `go`." | plugin/README.md:17 | source: "Claude is asked to save a handover" | README.md:122
+F144 | page: "With the nudge on, past the size you set, the plugin asks Claude to save a handover." | source: "Past a size you choose, 250k tokens by default, Claude is asked to save a handover." | README.md:14 | source: "when the chat's context passes **Nudge at** (250k tokens by default), Claude is asked to save a handover" | plugin/README.md:21
+F145 | page: "Claude saves a handover: you type /cornerman:handover, or the nudge asks." | source: "By hand, with the relay off: `/cornerman:handover`, `/clear`, `go`." | plugin/README.md:17 | source: "Claude is asked to save a handover" | README.md:14
 F146 | page: "/clear: you type it, or the plugin runs it when the turn ends, with the relay on." | source: "By hand, with the relay off: `/cornerman:handover`, `/clear`, `go`." | plugin/README.md:17 | source: "cornerman runs `/clear` when the turn ends" | docs/HOW-IT-WORKS.md:286
-F147 | page: "The fresh session loads the handover, and Claude carries on." | source: "The fresh session loads the note after `/clear`." | README.md:121 | source: "The fresh chat loads the handover and carries on." | plugin/README.md:15
+F147 | page: "The fresh session loads the handover, and Claude carries on." | source: "The fresh session loads the note after `/clear`." | README.md:102 | source: "The fresh chat loads the handover and carries on." | plugin/README.md:15
 F148 | page: "The loop" | source: "The loop runs on `/clear`." | CHANGELOG.md:391
 
 ## how-it-works.html: worked example (README's example, never called real)
@@ -173,20 +173,20 @@ F158 | page: "Decisions already made: Round once, at the total, never per line: 
 ## how-it-works.html: the model (slot values written by app.js)
 
 F173 | page: "The model" | source: "cornerman cost model." | site/model.js:1
-F174 | page: "A model, not a measurement. Claude rereads the whole context for every reply: set a task and see how much it rereads with cornerman and without it." | source: "A model, not a measurement." | site/model.js:1 | source: "because Claude reads the whole chat again every time" | README.md:7
+F174 | page: "A model, not a measurement. Claude rereads the whole context for every reply: set a task and see how much it rereads with cornerman and without it." | source: "A model, not a measurement." | site/model.js:1 | source: "because Claude reads the whole chat again every time" | README.md:5
 F175 | page: "Context window" | source: "The author uses a 1M-token context window." | docs/HOW-IT-WORKS.md:262
 F176 | page: "1M" | source: "The author uses a 1M-token context window" | docs/HOW-IT-WORKS.md:262
 F177 | page: "200k" | source: "On a 200k window" | docs/HOW-IT-WORKS.md:262
 F178 | page: "Start size {mStart}" | source: "the size your sessions start at" | docs/HOW-IT-WORKS.md:262 | source: "mStart: tok(start)" | site/app.js:243
 F179 | page: "Typical values: see Start size below" | source: "keep it well above the size your sessions start at" | docs/HOW-IT-WORKS.md:262
-F180 | page: "Clear at {mClearAt}" | source: "past a size you choose, Claude is asked to save a handover." | README.md:122 | source: "mClearAt: tok(clearAt)" | site/app.js:243
+F180 | page: "Clear at {mClearAt}" | source: "Past a size you choose, 250k tokens by default, Claude is asked to save a handover." | README.md:14 | source: "mClearAt: tok(clearAt)" | site/app.js:243
 F181 | page: "Task size {mWork}" | source: "mWork: tok(work)" | site/app.js:243 | source: "var add = Math.min(STEP, work - done);" | site/model.js:19
 F182 | page: "On a 200k window, the run without cornerman compacts on its own at {mCompact} (assumed)." | source: "On a 200k window, set **Nudge at** below the size where Claude Code compacts on its own" | docs/HOW-IT-WORKS.md:262 | source: "mCompact: tok(M.compactAt(win))" | site/app.js:243
-F183 | page: "Reread over the task: {mClearReread} with cornerman, {mBaseReread} without it." | source: "because Claude reads the whole chat again every time" | README.md:7 | source: "vals.mClearReread = tok(r.clear.reread);" | site/app.js:244 | source: "vals.mBaseReread = tok(r.base.reread);" | site/app.js:245
+F183 | page: "Reread over the task: {mClearReread} with cornerman, {mBaseReread} without it." | source: "because Claude reads the whole chat again every time" | README.md:5 | source: "vals.mClearReread = tok(r.clear.reread);" | site/app.js:244 | source: "vals.mBaseReread = tok(r.base.reread);" | site/app.js:245
 F184 | page: "without it: Claude Code compacts on its own" | source: "the size where Claude Code compacts on its own" | docs/HOW-IT-WORKS.md:262
 F185 | page: "Resets" | source: "return { resets: resets, peak: peak, reread: reread" | site/model.js:32
 F186 | page: "Peak context" | source: "return { resets: resets, peak: peak, reread: reread" | site/model.js:32
-F187 | page: "Context reread" | source: "return { resets: resets, peak: peak, reread: reread" | site/model.js:32 | source: "because Claude reads the whole chat again every time" | README.md:7
+F187 | page: "Context reread" | source: "return { resets: resets, peak: peak, reread: reread" | site/model.js:32 | source: "because Claude reads the whole chat again every time" | README.md:5
 F188 | page: "{mClearResets}" | source: "vals.mClearResets = String(r.clear.resets);" | site/app.js:244
 F189 | page: "{mClearPeak}" | source: "vals.mClearPeak = tok(r.clear.peak);" | site/app.js:244
 F190 | page: "{mClearReread}" | source: "vals.mClearReread = tok(r.clear.reread);" | site/app.js:244
@@ -196,7 +196,7 @@ F193 | page: "{mBasePeak}" | source: "vals.mBasePeak = tok(r.base.peak);" | site
 F194 | page: "{mBaseReread}" | source: "vals.mBaseReread = tok(r.base.reread);" | site/app.js:245
 F195 | page: "Source: site/model.js, a model, not a measurement." | source: "A model, not a measurement." | site/model.js:1
 F196 | page: "Each reply adds 5000 new tokens to the context: assumed." | source: "var STEP = 5000;" | site/model.js:3
-F197 | page: "Claude rereads the whole context for every reply, so the reread figure is the context summed over every reply." | source: "because Claude reads the whole chat again every time" | README.md:7 | source: "reread += ctx;" | site/model.js:27
+F197 | page: "Claude rereads the whole context for every reply, so the reread figure is the context summed over every reply." | source: "because Claude reads the whole chat again every time" | README.md:5 | source: "reread += ctx;" | site/model.js:27
 F198 | page: "After a clear, the run restarts at the start size plus the handover: about 780 tokens in the handover, an estimate. Measured on the author's own 104 /clears, 20 to 28 Sep 2026, medians." | source: "clear: walk(opts.start, opts.work, opts.clearAt, opts.start + HANDOVER)," | site/model.js:37 | source: "About 780 tokens in the handover, an estimate" | docs/RESEARCH.md:41 | source: "Measured on the author's own 104 /clears, 20 to 28 Sep 2026, medians." | docs/RESEARCH.md:41
 F199 | page: "Without cornerman, the run compacts at nine tenths of the window and keeps an 8000-token summary: both assumed." | source: "var SUMMARY = 8000;" | site/model.js:5 | source: "var COMPACT_AT = 0.9;" | site/model.js:6
 F200 | page: "The model clears at or below the clear-at size. The plugin asks Claude to save once context is past the size you set, and Claude then saves, so in use, peaks pass it." | source: "if (ctx + add > limit) {" | site/model.js:20 | source: "when the chat's context passes **Nudge at** (250k tokens by default), Claude is asked to save a handover" | plugin/README.md:21
@@ -297,7 +297,7 @@ F270 | page: "Source: the source files, the plugin README and How it works." | s
 ## Footer
 
 F31 | page: "Built in {sessions} sessions and {clears} automatic clears, {commits} commits, {first} to {last} AWST, {date}. Build log" | source: "run on this build's transcripts" | site/buildstats.mjs:6 | source: "const sessions = out.length;" | site/buildstats.mjs:127 | source: "const clears = sessions - 1;" | site/buildstats.mjs:128 | source: "const commits = lines.length;" | site/buildstats.mjs:147 | source: "const awst = (iso) => {" | site/buildstats.mjs:134 | source: "date: commits ? awstDate(lines[0]) : \"n/a\"" | site/buildstats.mjs:149
-F50 | page: "MIT licence. Independent, not made or endorsed by Anthropic." | source: "MIT, see [LICENSE](LICENSE)." | README.md:131 | source: "cornerman is an independent project. It is not made or endorsed by Anthropic." | README.md:131
+F50 | page: "MIT licence. Independent, not made or endorsed by Anthropic." | source: "MIT, see [LICENSE](LICENSE)." | README.md:110 | source: "cornerman is an independent project. It is not made or endorsed by Anthropic." | README.md:110
 
 ## Results method (copied from RESULTS.md as-is)
 
