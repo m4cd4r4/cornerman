@@ -134,15 +134,15 @@ z
 " clip-path="url(#p48cac963aa)" style="fill: #d58a00"/>
    </g>
    <g id="patch_8">
-    <path d="M 375.75 75.6 
-L 442.53 75.6 
-Q 450.09 75.6 450.09 83.16 
-L 450.09 83.16 
-Q 450.09 90.72 442.53 90.72 
-L 375.75 90.72 
-Q 368.19 90.72 368.19 83.16 
-L 368.19 83.16 
-Q 368.19 75.6 375.75 75.6 
+    <path d="M 374.31 75.6 
+L 439.65 75.6 
+Q 447.21 75.6 447.21 83.16 
+L 447.21 83.16 
+Q 447.21 90.72 439.65 90.72 
+L 374.31 90.72 
+Q 366.75 90.72 366.75 83.16 
+L 366.75 83.16 
+Q 366.75 75.6 374.31 75.6 
 z
 " clip-path="url(#p48cac963aa)" style="fill: #ffffff; stroke: #d58a00; stroke-width: 1.008; stroke-linejoin: miter"/>
    </g>
@@ -154,15 +154,15 @@ z
 " clip-path="url(#p48cac963aa)" style="fill: #2f6fdb"/>
    </g>
    <g id="patch_10">
-    <path d="M 371.88 117.36 
-L 438.66 117.36 
-Q 446.22 117.36 446.22 124.92 
-L 446.22 124.92 
-Q 446.22 132.48 438.66 132.48 
-L 371.88 132.48 
-Q 364.32 132.48 364.32 124.92 
-L 364.32 124.92 
-Q 364.32 117.36 371.88 117.36 
+    <path d="M 370.44 117.36 
+L 435.78 117.36 
+Q 443.34 117.36 443.34 124.92 
+L 443.34 124.92 
+Q 443.34 132.48 435.78 132.48 
+L 370.44 132.48 
+Q 362.88 132.48 362.88 124.92 
+L 362.88 124.92 
+Q 362.88 117.36 370.44 117.36 
 z
 " clip-path="url(#p48cac963aa)" style="fill: #ffffff; stroke: #2f6fdb; stroke-width: 1.008; stroke-linejoin: miter"/>
    </g>
@@ -174,15 +174,15 @@ z
 " clip-path="url(#p48cac963aa)" style="fill: #b4569a"/>
    </g>
    <g id="patch_12">
-    <path d="M 365.13 159.12 
-L 450.72 159.12 
-Q 458.28 159.12 458.28 166.68 
-L 458.28 166.68 
-Q 458.28 174.24 450.72 174.24 
-L 365.13 174.24 
-Q 357.57 174.24 357.57 166.68 
-L 357.57 166.68 
-Q 357.57 159.12 365.13 159.12 
+    <path d="M 363.69 159.12 
+L 447.84 159.12 
+Q 455.4 159.12 455.4 166.68 
+L 455.4 166.68 
+Q 455.4 174.24 447.84 174.24 
+L 363.69 174.24 
+Q 356.13 174.24 356.13 166.68 
+L 356.13 166.68 
+Q 356.13 159.12 363.69 159.12 
 z
 " clip-path="url(#p48cac963aa)" style="fill: #ffffff; stroke: #b4569a; stroke-width: 1.008; stroke-linejoin: miter"/>
    </g>
@@ -194,15 +194,15 @@ z
 " clip-path="url(#p48cac963aa)" style="fill: #0f8b7e"/>
    </g>
    <g id="patch_14">
-    <path d="M 408.6 200.88 
-L 456.48 200.88 
-Q 464.04 200.88 464.04 208.44 
-L 464.04 208.44 
-Q 464.04 216 456.48 216 
-L 408.6 216 
-Q 401.04 216 401.04 208.44 
-L 401.04 208.44 
-Q 401.04 200.88 408.6 200.88 
+    <path d="M 407.16 200.88 
+L 453.6 200.88 
+Q 461.16 200.88 461.16 208.44 
+L 461.16 208.44 
+Q 461.16 216 453.6 216 
+L 407.16 216 
+Q 399.6 216 399.6 208.44 
+L 399.6 208.44 
+Q 399.6 200.88 407.16 200.88 
 z
 " clip-path="url(#p48cac963aa)" style="fill: #ffffff; stroke: #0f8b7e; stroke-width: 1.008; stroke-linejoin: miter"/>
    </g>
@@ -1344,7 +1344,7 @@ z
    </g>
    <g id="text_7">
     <!-- past the nudge size -->
-    <g style="fill: #1d2126" transform="translate(374.803087 86.0112) scale(0.0792 -0.0792)">
+    <g style="fill: #1d2126" transform="translate(372.643087 86.0112) scale(0.0792 -0.0792)">
      <defs>
       <path id="IBMPlexSans-70" d="M 544 3302 
 L 1056 3302 
@@ -2150,7 +2150,7 @@ z
    </g>
    <g id="text_12">
     <!-- when the turn ends -->
-    <g style="fill: #1d2126" transform="translate(370.949794 127.7712) scale(0.0792 -0.0792)">
+    <g style="fill: #1d2126" transform="translate(368.789794 127.7712) scale(0.0792 -0.0792)">
      <defs>
       <path id="IBMPlexSans-77" d="M 198 3302 
 L 698 3302 
@@ -2482,7 +2482,7 @@ z
    </g>
    <g id="text_17">
     <!-- before the cache expires -->
-    <g style="fill: #1d2126" transform="translate(364.16205 169.5312) scale(0.0792 -0.0792)">
+    <g style="fill: #1d2126" transform="translate(362.00205 169.5312) scale(0.0792 -0.0792)">
      <defs>
       <path id="IBMPlexSans-62" d="M 544 4736 
 L 1056 4736 
@@ -2806,7 +2806,7 @@ z
    </g>
    <g id="text_22">
     <!-- after the clear -->
-    <g style="fill: #1d2126" transform="translate(407.630981 211.2912) scale(0.0792 -0.0792)">
+    <g style="fill: #1d2126" transform="translate(405.470981 211.2912) scale(0.0792 -0.0792)">
      <use xlink:href="#IBMPlexSans-61"/>
      <use xlink:href="#IBMPlexSans-66" transform="translate(53.399994 0)"/>
      <use xlink:href="#IBMPlexSans-74" transform="translate(85.799988 0)"/>

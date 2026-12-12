@@ -1,4 +1,7 @@
-"""Teaser: "Each clear starts the next message cheap again". Writes teaser.png and teaser.svg.
+"""Teaser: "Each clear starts the next message cheap again".
+
+Writes teaser.png and teaser.svg (760 wide, chart left, cards right) and teaser-narrow.png
+and .svg (460 wide, chart on top, cards below) for phones and narrow columns.
 
 The README's opening figure, and the hero on the product page. It shows the one idea a
 newcomer needs: Claude reads the whole chat again on every message, so each message reads
@@ -26,88 +29,117 @@ from pathlib import Path
 from concepts import HANDOVER, NUDGE
 from figkit import PALETTE, Canvas
 
-GREY, INK, MUTED = PALETTE["grey"], PALETTE["ink"], PALETTE["grey_ink"]
+GREY, MUTED = PALETTE["grey"], PALETTE["grey_ink"]
 AMBER, TEAL = NUDGE["colour"], HANDOVER["colour"]
 
 TITLE = "Each clear starts the next message cheap again"
 BEFORE, AFTER = 7, 5  # messages before and after the clear
-X0, STEP, BAR_W = 50, 34, 22  # first bar's left edge, bar pitch, bar width
-BASE, NEW, NOTE, RISE = 300, 14, 10, 20  # baseline y; heights of new message, note, one step
+NEW, NOTE = 14, 10  # heights of the new message and of the handover note
+HEADINGS = ["Goal", "Next action", "State", "Decisions already made", "Do not"]
+LEFT_ON_SCREEN = [("table", "Rounding cases"), ("list", "Receipt checks"), ("path", "src/cart.js")]
+
+WIDE = {
+    "size": (760, 350), "title": [TITLE], "title_size": 19,
+    "x0": 50, "step": 34, "bar_w": 22, "base": 300, "rise": 20, "label": 12,
+    "pill_y": 82, "ghost_label": (408, 72), "reread_label": (44, 140), "reread_from": (150, 150),
+    "note_label_dx": -78, "per_message_dy": 32,
+    "cards": [(536, 62, 204, 150), (536, 222, 204, 98)],
+}
+NARROW = {
+    "size": (460, 620), "title": ["Each clear starts the next", "message cheap again"],
+    "title_size": 21,
+    "x0": 30, "step": 28, "bar_w": 18, "base": 372, "rise": 17, "label": 13,
+    "pill_y": 126, "ghost_label": (330, 178), "reread_label": (22, 190), "reread_from": (110, 198),
+    "note_label_dx": -60, "per_message_dy": 52,
+    "cards": [(16, 440, 214, 164), (240, 440, 204, 164)],
+}
 
 
-def bar_x(i: int) -> float:
-    return X0 + i * STEP
+def chart(c, L):
+    x0, step, bw, base, rise, ls = L["x0"], L["step"], L["bar_w"], L["base"], L["rise"], L["label"]
+
+    def bar_x(i):
+        return x0 + i * step
+
+    tops = []
+    for i in range(BEFORE):  # bars before the clear
+        x, reread = bar_x(i), rise * i
+        c.rect(x, base - NEW, bw, NEW, fill=GREY, z=2)
+        if reread:
+            c.rect(x, base - NEW - reread, bw, reread, fill=AMBER, z=2)
+        tops.append((x + bw / 2, base - NEW - reread))
+
+    clear_x = bar_x(BEFORE) - (step - bw) / 2  # the clear
+    c.line(clear_x, L["pill_y"] + 24, clear_x, base + 6, TEAL, lw=2.5, dash=(6, 4))
+    c.pill(clear_x, L["pill_y"], "handover + clear", TEAL, filled=True, size=ls, anchor="center")
+
+    for k in range(AFTER):  # bars after the clear
+        x, reread = bar_x(BEFORE + k), rise * k
+        c.rect(x, base - NEW, bw, NEW, fill=GREY, z=2)
+        c.rect(x, base - NEW - NOTE, bw, NOTE, fill=TEAL, z=2)
+        if reread:
+            c.rect(x, base - NEW - NOTE - reread, bw, reread, fill=AMBER, z=2)
+    last_x = bar_x(BEFORE + AFTER - 1)
+    last_top = base - NEW - NOTE - rise * (AFTER - 1)
+    c.line(x0 - 10, base, last_x + bw + 10, base, PALETTE["line"], lw=1.5)
+
+    # the climb with no clear, and the gap
+    ghost_top = base - NEW - rise * (BEFORE + AFTER - 1)
+    c.line(tops[-1][0], tops[-1][1], last_x + bw / 2, ghost_top, MUTED, lw=1.8, dash=(7, 5))
+    c.text(*L["ghost_label"], "with no clear", size=ls, color=MUTED, anchor="right")
+    bx = last_x + bw + 6
+    c.bracket(bx, ghost_top, last_top)
+    mid = (ghost_top + last_top) / 2
+    c.text(bx + 14, mid - 3, "not", size=ls + 0.5, weight=600)
+    c.text(bx + 14, mid + ls + 1, "re-read", size=ls + 0.5, weight=600)
+
+    # labels beside the things they name
+    c.line(*L["reread_from"], bar_x(5) + 6, base - NEW - rise * 4.3, MUTED, lw=1)
+    c.text(*L["reread_label"], "re-reading the chat so far", size=ls, color=MUTED)
+    first = bar_x(0) + bw / 2
+    c.line(first, base + 2, first, base + 18, MUTED, lw=1)
+    c.text(x0 - 6, base + 32, "your new message", size=ls, color=MUTED)
+    note_x = bar_x(BEFORE) + bw / 2
+    c.line(note_x, base - NEW - NOTE / 2, note_x + L["note_label_dx"] + 40, base + 18, MUTED, lw=1)
+    c.text(note_x + L["note_label_dx"] + 40, base + 32, "the handover note", size=ls,
+           color=MUTED, anchor="center")
+    c.text(last_x + bw + 10, base + L["per_message_dy"], "one bar per message", size=ls - 1, color=MUTED,
+           anchor="right")
+
+
+def cards(c, L):
+    (hx, hy, hw, hh), (lx, ly, lw, lh) = L["cards"]
+    box = c.card(hx, hy, hw, hh, stroke=TEAL, lw=2)  # the handover
+    inner = (box[0] + 8, box[1] + 4, box[2] - 8, box[3] - 4)
+    c.badge(hx + 18, hy + 20, HANDOVER["n"], TEAL)
+    c.text(hx + 34, hy + 24, "The handover", size=13, weight=600, within=inner)
+    c.text(hx + 16, hy + 48, "# Cart totals rounding", size=11.5, weight=500, mono=True,
+           within=inner)
+    for j, h in enumerate(HEADINGS):
+        c.text(hx + 16, hy + 68 + 16 * j, f"## {h}", size=11, mono=True, color=MUTED, within=inner)
+
+    box = c.card(lx, ly, lw, lh, stroke=TEAL, lw=1.2)  # left on screen
+    inner = (box[0] + 8, box[1] + 4, box[2] - 8, box[3] - 4)
+    c.text(lx + 16, ly + 22, "Left on screen", size=13, weight=600, within=inner)
+    for j, (kind, item) in enumerate(LEFT_ON_SCREEN):
+        y = ly + 44 + 18 * j
+        c.text(lx + 16, y, kind, size=11, mono=True, color=MUTED, within=inner)
+        c.text(lx + 64, y, item, size=11, mono=True, within=inner)
+
+
+def draw(L, stem):
+    c = Canvas(*L["size"])
+    for j, line in enumerate(L["title"]):
+        c.text(L["x0"] - 18 if len(L["title"]) > 1 else 32, 40 + j * (L["title_size"] + 7),
+               line, size=L["title_size"], weight=600)
+    chart(c, L)
+    cards(c, L)
+    c.save(Path(__file__).with_name(stem))
 
 
 def main():
-    c = Canvas(760, 350)
-    c.text(32, 40, TITLE, size=19, weight=600)
-
-    # bars before the clear
-    tops = []
-    for i in range(BEFORE):
-        x, reread = bar_x(i), RISE * i
-        c.rect(x, BASE - NEW, BAR_W, NEW, fill=GREY, z=2)
-        if reread:
-            c.rect(x, BASE - NEW - reread, BAR_W, reread, fill=AMBER, z=2)
-        tops.append((x + BAR_W / 2, BASE - NEW - reread))
-
-    # the clear
-    clear_x = bar_x(BEFORE) - (STEP - BAR_W) / 2
-    c.line(clear_x, 106, clear_x, BASE + 6, TEAL, lw=2.5, dash=(6, 4))
-    c.pill(clear_x, 82, "handover + clear", TEAL, filled=True, size=12, anchor="center")
-
-    # bars after the clear
-    for k in range(AFTER):
-        x, reread = bar_x(BEFORE + k), RISE * k
-        c.rect(x, BASE - NEW, BAR_W, NEW, fill=GREY, z=2)
-        c.rect(x, BASE - NEW - NOTE, BAR_W, NOTE, fill=TEAL, z=2)
-        if reread:
-            c.rect(x, BASE - NEW - NOTE - reread, BAR_W, reread, fill=AMBER, z=2)
-    last_x = bar_x(BEFORE + AFTER - 1)
-    last_top = BASE - NEW - NOTE - RISE * (AFTER - 1)
-    c.line(40, BASE, last_x + BAR_W + 10, BASE, PALETTE["line"], lw=1.5)
-
-    # the climb with no clear, and the gap
-    ghost_top = BASE - NEW - RISE * (BEFORE + AFTER - 1)
-    c.line(tops[-1][0], tops[-1][1], last_x + BAR_W / 2, ghost_top, MUTED, lw=1.8, dash=(7, 5))
-    c.text(408, 72, "with no clear", size=12, color=MUTED, anchor="right")
-    bx = last_x + BAR_W + 6
-    c.bracket(bx, ghost_top, last_top)
-    mid = (ghost_top + last_top) / 2
-    c.text(bx + 14, mid - 3, "not", size=12.5, weight=600)
-    c.text(bx + 14, mid + 13, "re-read", size=12.5, weight=600)
-
-    # labels beside the things they name
-    c.line(150, 150, bar_x(5) + 6, 200, MUTED, lw=1)
-    c.text(44, 140, "re-reading the chat so far", size=12, color=MUTED)
-    c.line(bar_x(0) + BAR_W / 2, BASE + 2, bar_x(0) + BAR_W / 2, 318, MUTED, lw=1)
-    c.text(44, 332, "your new message", size=12, color=MUTED)
-    note_x = bar_x(BEFORE) + BAR_W / 2
-    c.line(note_x, BASE - NEW - NOTE / 2, note_x + 22, 318, MUTED, lw=1)
-    c.text(note_x + 10, 332, "the handover note", size=12, color=MUTED)
-    c.text(last_x + BAR_W + 10, 318, "one bar per message", size=11, color=MUTED, anchor="right")
-
-    # card: the handover
-    box = c.card(536, 62, 204, 150, stroke=TEAL, lw=2)
-    inner = (box[0] + 8, box[1] + 4, box[2] - 8, box[3] - 4)
-    c.badge(554, 82, HANDOVER["n"], TEAL)
-    c.text(570, 86, "The handover", size=13, weight=600, within=inner)
-    c.text(552, 110, "# Cart totals rounding", size=11.5, weight=500, mono=True, within=inner)
-    for j, h in enumerate(["Goal", "Next action", "State", "Decisions already made", "Do not"]):
-        c.text(552, 130 + 16 * j, f"## {h}", size=11, mono=True, color=MUTED, within=inner)
-
-    # card: left on screen
-    box = c.card(536, 222, 204, 98, stroke=TEAL, lw=1.2)
-    inner = (box[0] + 8, box[1] + 4, box[2] - 8, box[3] - 4)
-    c.text(552, 244, "Left on screen", size=13, weight=600, within=inner)
-    for j, (kind, item) in enumerate([("table", "Rounding cases"), ("list", "Receipt checks"),
-                                      ("path", "src/cart.js")]):
-        y = 266 + 18 * j
-        c.text(552, y, kind, size=11, mono=True, color=MUTED, within=inner)
-        c.text(600, y, item, size=11, mono=True, within=inner)
-
-    c.save(Path(__file__).with_name("teaser"))
+    draw(WIDE, "teaser")
+    draw(NARROW, "teaser-narrow")
 
 
 if __name__ == "__main__":

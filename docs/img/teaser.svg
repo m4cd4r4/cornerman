@@ -318,7 +318,7 @@ L 43.92 228.96
    </g>
    <g id="line2d_7">
     <path d="M 215.28 202.32 
-L 231.12 228.96 
+L 187.92 228.96 
 " clip-path="url(#p96eb2af54d)" style="fill: none; stroke: #5b626b; stroke-width: 0.72"/>
    </g>
    <g id="patch_32">
@@ -1540,7 +1540,7 @@ z
    </g>
    <g id="text_8">
     <!-- the handover note -->
-    <g style="fill: #5b626b" transform="translate(222.48 239.04) scale(0.0864 -0.0864)">
+    <g style="fill: #5b626b" transform="translate(152.55675 239.04) scale(0.0864 -0.0864)">
      <defs>
       <path id="IBMPlexSans-76" d="M 1274 0 
 L 115 3302 
@@ -1577,7 +1577,7 @@ z
    </g>
    <g id="text_9">
     <!-- one bar per message -->
-    <g style="fill: #5b626b" transform="translate(254.115787 228.96) scale(0.0792 -0.0792)">
+    <g style="fill: #5b626b" transform="translate(254.115787 239.04) scale(0.0792 -0.0792)">
      <defs>
       <path id="IBMPlexSans-62" d="M 544 4736 
 L 1056 4736 
