@@ -2,11 +2,12 @@
 // threshold, ask Claude (once) to write a handover and tell the user to /clear.
 // Hooks get no token count, so the size is read from the transcript: the last
 // main-thread assistant call's input + cache tokens is the context it carried.
-import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { slugify, storeRoot } from "./store.mjs";
 import { fileURLToPath } from "node:url";
 import { autoEnabled, headless, relayOn } from "./auto-flag.mjs";
+import { savedAt } from "./saved-mark.mjs";
 import { handoverTemplate } from "./template.mjs";
 
 export const DEFAULT_THRESHOLD = 250_000;
@@ -153,20 +154,22 @@ export function threshold(env, sessionId) {
 
 const k = (n) => `${Math.round(n / 1000)}k`;
 
-// The .nudged mark holds { asks, tokens }: how many times Claude was asked in
-// this session and the context size at the last ask. A mark written by an older
-// build is a bare timestamp and counts as one ask.
+// The .nudged mark holds { asks, tokens, at }: how many times Claude was asked in
+// this session, and the context size and time at the last ask. A mid-turn ask adds
+// `from`, the transcript's size then, and later `seen` once the ask is found in it,
+// or `lost`, how many times it was made again because it was not.
+// A mark written by an older build is a bare timestamp and counts as one ask.
 function readMark(env, sessionId) {
   const mark = join(storeRoot(env), ".nudged", sessionId);
   if (!existsSync(mark)) return null;
   const raw = readFileSync(mark, "utf8");
   try {
     const m = JSON.parse(raw);
-    if (Number.isFinite(m?.asks)) return { asks: m.asks, tokens: Number(m.tokens) || 0 };
+    if (Number.isFinite(m?.asks)) return { ...m, tokens: Number(m.tokens) || 0, at: Date.parse(m.at) || 0 };
   } catch {
     // A bare timestamp from an older build is not JSON.
   }
-  return { asks: 1, tokens: 0 };
+  return { asks: 1, tokens: 0, at: Date.parse(raw) || 0 };
 }
 
 function writeMark(env, sessionId, mark) {
@@ -176,11 +179,44 @@ function writeMark(env, sessionId, mark) {
 }
 
 // True the first time this session claims the nudge. Both nudges share the mark,
-// so the first ask is made once per session, whichever trigger gets there.
-function claimNudge(env, sessionId, tokens) {
+// so the first ask is made once per fill, whichever trigger gets there.
+function claimNudge(env, sessionId, tokens, extra) {
   if (readMark(env, sessionId)) return false;
-  writeMark(env, sessionId, { asks: 1, tokens });
+  writeMark(env, sessionId, { asks: 1, tokens, ...extra });
   return true;
+}
+
+// A context this far below its size at the last ask was compacted, so the asks start
+// over. One mark for the whole session let f536c699 compact a second time, at 366k,
+// unasked. A small dip (old tool results cleared) is not a compaction.
+function rearm(env, sessionId, tokens) {
+  const mark = readMark(env, sessionId);
+  if (mark && tokens < mark.tokens - ANSWERED_GROWTH) rmSync(join(storeRoot(env), ".nudged", sessionId), { force: true });
+}
+
+// The mark is written before Claude Code takes the hook's output, so a hook cancelled
+// in between leaves a session marked as asked that never was (68fff50f, 2026-12-22:
+// marked at 254k, compacted at 345k). True when the last mid-turn ask has had time to
+// reach the transcript and is not there. Read only from where the transcript ended at
+// the ask, and not again once it is found.
+const ARRIVE_MS = 60_000; // past the hook's own 10s timeout and a batch of parallel tool calls
+const MAX_LOST = 2;
+function askLost(env, sessionId, transcriptPath) {
+  const { at, ...mark } = readMark(env, sessionId) ?? {};
+  if (mark.from == null || mark.seen || (mark.lost ?? 0) >= MAX_LOST || Date.now() - at < ARRIVE_MS) return false;
+  const size = statSync(transcriptPath).size;
+  const { text } = readTail(transcriptPath, size - (mark.from <= size ? mark.from : 0));
+  // Only a hook's own row: the same words are in this file, which Claude may have read.
+  const arrived = text.split("\n").some((line) => {
+    if (!line.includes(ASK_MARK)) return false;
+    try {
+      return JSON.parse(line).type === "attachment";
+    } catch {
+      return false;
+    }
+  });
+  if (arrived) writeMark(env, sessionId, { ...mark, seen: true });
+  return !arrived;
 }
 
 // Every ask carries this line, so the next Stop can find the last one in the
@@ -245,6 +281,7 @@ export function runStop(input, { env = process.env } = {}) {
 
   const tokens = lastContextTokens(input.transcript_path);
   const limit = threshold(env, sessionId);
+  if (tokens != null) rearm(env, sessionId, tokens);
   if (tokens == null || tokens < limit) return null;
 
   // The relay is on and has used its clears (fault 7 of cornerman-eval stage A, 2026-11-18): asked
@@ -300,7 +337,7 @@ function remind(env, sessionId, transcriptPath, tokens, limit) {
   const mark = readMark(env, sessionId);
   if (!mark || mark.asks >= MAX_ASKS) return null;
   const answer = answerSince(transcriptPath);
-  if (answer === "saved") return null;
+  if (answer === "saved" || savedAt(storeRoot(env), sessionId) > mark.at) return null;
   if (answer !== null && tokens < mark.tokens + ANSWERED_GROWTH) return null;
   const asks = mark.asks + 1;
   writeMark(env, sessionId, { asks, tokens });
@@ -374,7 +411,7 @@ function remindHeadless(env, sessionId, transcriptPath, tokens, limit) {
   const mark = readMark(env, sessionId);
   if (!mark || mark.asks >= MAX_ASKS) return null;
   if (tokens < mark.tokens + ANSWERED_GROWTH) return null;
-  if (answerSince(transcriptPath) === "saved") return null;
+  if (answerSince(transcriptPath) === "saved" || savedAt(storeRoot(env), sessionId) > mark.at) return null;
   const asks = mark.asks + 1;
   writeMark(env, sessionId, { asks, tokens });
   return pauseForAsk(env, sessionId, tokens, limit, headlessAsk(tokens, limit, true, asks),
@@ -417,17 +454,26 @@ export function takePendingAsk(env, sessionId) {
 // Under the headless runner it stops the turn instead (pauseForAsk).
 export function runMidTurn(input, { env = process.env } = {}) {
   if (!autoEnabled(env)) return null;
+  // A subagent's hook answers into the subagent, so an ask claimed there never reaches the session.
+  if (input.agent_id) return null;
   const sessionId = slugify(input.session_id ?? "");
   if (!sessionId) return null;
 
   const tokens = lastContextTokens(input.transcript_path);
   const limit = threshold(env, sessionId);
+  if (tokens != null) rearm(env, sessionId, tokens);
   if (tokens == null || tokens < limit) return null;
   // The relay is on but has no clear left: a save would not clear, so a mid-turn ask only takes
   // the turn from the user's request (seeds 4 and 5: saved, "Run /clear", task undone). Nothing is
   // claimed, so the Stop hook asks once the request is answered, telling the user to /clear.
   if (!headless(env) && relayOn(env) && relayClearsLeft(env, sessionId) === 0) return null;
-  if (!claimNudge(env, sessionId, tokens)) return headless(env) ? remindHeadless(env, sessionId, input.transcript_path, tokens, limit) : null;
+  const from = statSync(input.transcript_path).size;
+  if (!claimNudge(env, sessionId, tokens, { from })) {
+    if (headless(env)) return remindHeadless(env, sessionId, input.transcript_path, tokens, limit);
+    if (!askLost(env, sessionId, input.transcript_path)) return null;
+    const mark = readMark(env, sessionId);
+    writeMark(env, sessionId, { asks: mark.asks, tokens, from, lost: (mark.lost ?? 0) + 1 });
+  }
 
   if (headless(env)) {
     return pauseForAsk(env, sessionId, tokens, limit, headlessAsk(tokens, limit, true),
