@@ -301,6 +301,9 @@ type Relay = {
   // handover says something new; a repeat of the same one is a stall (#195).
   saveSig: string | undefined
   lastSig: string | undefined
+  // When this module loaded, and the last save mark taken (takeSaved).
+  since: number
+  savedSeen: string | undefined
   // The cwd session.start reported: the folder the window started in. /clear keeps it.
   root: string | undefined
   headless: boolean
@@ -327,16 +330,20 @@ type Relay = {
   lastTickAt: number | undefined
   // False when session.start said this is not an interactive session (the VS Code extension counts as one).
   interactive: boolean
-  // A save went through save.mjs this session, so idle has nothing to ask for.
+  // A save went through save.mjs this session, so a scripted one must not replace it.
   saved: boolean
+  // This idle spell is dealt with: the idle check fired, or the last turn saved. Until
+  // the user types again; a turn a loop or a finished task starts is not them back.
+  idleUsed: boolean
   // The idle handover was asked for by prompt: its save clears and does not resume.
   idleAsked: boolean
   // The idle status entry is showing, until the next turn starts.
   idleShown: boolean
   // A question the user has not answered yet (AskUserQuestion, main thread): when it
   // was asked and what it says. The turn stays open while it waits, so idleCheck
-  // would never look; this is what lets it save a handover without a model turn.
-  question: { at: number; text: string } | undefined
+  // would never look; this is what lets it save a handover without a model turn, once
+  // per question (`tried`).
+  question: { at: number; text: string; tried?: boolean } | undefined
   // The note for the user once they answer a question whose wait saved a handover.
   openSaved: string | undefined
   // The cold-chat guard: its mode, the lastReplyAt it last asked about (once per
@@ -353,11 +360,14 @@ export const UNARMED_TEXT =
   'cornerman relay: no handover was saved with /cornerman:handover after the context nudge, so the relay will not clear. ' +
   'If the work goes on, run /cornerman:handover (another handover skill does not count), or type /clear.'
 
+// A session id as the store's per-session marks spell it: slugify in scripts/lib/store.mjs.
+const slugOf = (id: string) => id.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50)
+
 // The nudge (scripts/lib/nudge.mjs) marks a session it has asked to hand over at
 // <store>/.nudged/<slug of the session id>, the slug as in scripts/lib/store.mjs.
 async function nudged($: Engine, id: string): Promise<boolean> {
   const dir = await relayDir($)
-  const slug = id.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50)
+  const slug = slugOf(id)
   if (!dir || !slug) return false
   try {
     await $.fs.read(`${dir.replace(/[/\\]relay$/, '')}/.nudged/${slug}`)
@@ -365,6 +375,33 @@ async function nudged($: Engine, id: string): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+// The mark save.mjs leaves for the session it saved (scripts/lib/saved-mark.mjs), or
+// undefined when there is none. It shows a save the Bash hook below cannot: one made
+// through a script file, or one that finished in the background.
+type SavedMark = { at: number; id: string; title: string }
+async function savedMark($: Engine): Promise<SavedMark | undefined> {
+  try {
+    const dir = await relayDir($)
+    const slug = slugOf((await $.session.id()) ?? '')
+    if (!dir || !slug) return undefined
+    const m = JSON.parse(String(await $.fs.read(`${dir.replace(/[/\\]relay$/, '')}/.cache/saved/${slug}`)))
+    return typeof m?.at === 'number' && typeof m.id === 'string' ? m : undefined
+  } catch {
+    return undefined
+  }
+}
+
+// At a turn's end: a mark made since this module loaded and not taken before is a save.
+async function takeSaved($: Engine, r: Relay): Promise<void> {
+  const m = await savedMark($)
+  if (!m || m.at < r.since || m.id === r.savedSeen) return
+  r.savedSeen = m.id
+  if (r.pending) return // the Bash hook saw this one
+  r.pending = true
+  r.saved = true
+  r.saveSig = `Saved handover "${m.title}"`
 }
 
 // A finished turn with the relay on and nothing saved: if the nudge has asked this
@@ -539,27 +576,14 @@ async function idleUntouched($: Engine, r: Relay, fresh: string | undefined): Pr
   return fresh !== undefined && (await $.session.id()) === fresh
 }
 
-// Claim the idle handover's own once-per-session mark, <store>/.idle/<slug>. It is
-// not the .nudged mark: the 180k Stop nudge and this can each fire once. True when
-// this call made the mark; false when it was there already or cannot be written
-// (then do nothing rather than repeat).
-async function claimIdle($: Engine, id: string): Promise<boolean> {
+// Record when the idle check last fired, at <store>/.idle/<slug>. Not the .nudged mark:
+// the Stop nudge and this each fire on their own. Nothing depends on it, so a failed
+// write is ignored: r.idleUsed is what stops a repeat.
+async function markIdle($: Engine, id: string): Promise<void> {
   const dir = await relayDir($)
-  const slug = id.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50)
-  if (!dir || !slug) return false
-  const mark = `${dir.replace(/[/\\]relay$/, '')}/.idle/${slug}`
-  try {
-    await $.fs.read(mark)
-    return false
-  } catch {
-    // Not there yet: claim it.
-  }
-  try {
-    await $.fs.write(mark, new Date().toISOString())
-    return true
-  } catch {
-    return false
-  }
+  const slug = slugOf(id)
+  if (!dir || !slug) return
+  await $.fs.write(`${dir.replace(/[/\\]relay$/, '')}/.idle/${slug}`, new Date().toISOString()).catch(() => {})
 }
 
 // Mark that the relay is about to ask this session for a handover, at
@@ -571,7 +595,7 @@ async function claimIdle($: Engine, id: string): Promise<boolean> {
 // mods' fs has no delete.
 async function markAsked($: Engine, id: string, at = Date.now()): Promise<void> {
   const dir = await relayDir($)
-  const slug = id.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50)
+  const slug = slugOf(id)
   if (!dir || !slug) return
   await $.fs.write(`${dir.replace(/[/\\]relay$/, '')}/.asked/${slug}`, JSON.stringify({ at })).catch(() => {})
 }
@@ -582,6 +606,7 @@ function resetIdle(r: Relay): void {
   r.lastTickAt = undefined
   r.turns.clear()
   r.saved = false
+  r.idleUsed = false
   r.idleAsked = false
   r.question = undefined
   r.openSaved = undefined
@@ -615,14 +640,16 @@ function stamp(ms: number): string {
 // user is told once, when they answer.
 async function openQuestionSave($: Engine, r: Relay, now: number, woke: boolean): Promise<void> {
   const q = r.question
-  if (!q || r.saved || r.pending || r.idleAsked || r.openSaved) return
+  if (!q || q.tried || r.saved || r.pending || r.idleAsked) return
   if ((r.idle !== 'smart' && r.idle !== 'auto') || woke) return
   if (!idleDue(now - q.at, r.ttlMin) || (await headlessRun($))) return
   const tokens = await contextTokens($)
   if (tokens === undefined || tokens < r.minTokens) return
   const id = await $.session.id()
   const cwd = await $.session.cwd()
-  if (!id || !cwd || !(await claimIdle($, id))) return
+  if (!id || !cwd) return
+  q.tried = true
+  await markIdle($, id)
   const run = await $.process
     .run(
       [
@@ -657,7 +684,7 @@ async function takeIdleMode($: Engine, r: Relay): Promise<void> {
   r.idle = idleEffective(picked ?? r.idleBase, r.ttlMin)
 }
 
-// One look at the idle state. Acts at most once per session.
+// One look at the idle state. Acts at most once until the user types again.
 async function idleCheck($: Engine, r: Relay): Promise<void> {
   const now = await $.clock.now()
   await takeIdleMode($, r)
@@ -669,14 +696,16 @@ async function idleCheck($: Engine, r: Relay): Promise<void> {
   // A question in the session's first turn has no earlier reply, so this comes first.
   if (r.question) return openQuestionSave($, r, now, woke)
   if (r.lastReplyAt === undefined) return
-  if (r.turns.size > 0 || r.saved || r.pending || r.idleAsked) return
+  if (r.turns.size > 0 || r.idleUsed || r.pending || r.idleAsked) return
   const idle = now - r.lastReplyAt
   if (!idleDue(idle, r.ttlMin) || (await headlessRun($))) return
   // Read the context size only now that everything else says to act.
   const tokens = await contextTokens($)
   if (tokens === undefined || tokens < r.minTokens) return
   const id = await $.session.id()
-  if (!id || !(await claimIdle($, id))) return
+  if (!id) return
+  r.idleUsed = true
+  await markIdle($, id)
   const left = Math.max(1, Math.round((r.ttlMin * 60_000 - idle) / 60_000))
   // Auto needs a quiet session: a tool call in flight may be waiting on a
   // permission prompt, and a submitted prompt would queue behind it. Message then.
@@ -842,6 +871,8 @@ export const register: Register = (on, options) => {
     stalled: 0,
     saveSig: undefined,
     lastSig: undefined,
+    since: Date.now(),
+    savedSeen: undefined,
     root: undefined,
     headless: false,
     asked: 0,
@@ -858,6 +889,7 @@ export const register: Register = (on, options) => {
     lastTickAt: undefined,
     interactive: true,
     saved: false,
+    idleUsed: false,
     idleAsked: false,
     idleShown: false,
     question: undefined,
@@ -968,6 +1000,7 @@ export const register: Register = (on, options) => {
   // context. Never a slash command (/clear and /cornerman:handover are the ways out),
   // a hidden prompt, one typed over a running turn, or one a plugin, peer or task sent.
   on('prompt.submit', async ($, e, next) => {
+    if (!e.isMeta && COLD_ORIGINS.has(e.origin.kind)) r.idleUsed = false
     if (r.coldGuard === 'off' || !r.interactive || r.headless) return next(e)
     if (e.command || e.isMeta || e.turnId !== undefined || !COLD_ORIGINS.has(e.origin.kind)) return next(e)
     if (r.turns.size > 0 || r.idleAsked || r.pending) return next(e)
@@ -1008,9 +1041,17 @@ export const register: Register = (on, options) => {
   })
 
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
+    // A subagent has the session's id, so its save leaves the session's mark: one that
+    // appears during its call is its own, and is taken here so no turn end acts on it.
+    if (e.agentId !== undefined) {
+      const before = (await savedMark($))?.id
+      const ran = await next(e)
+      const after = (await savedMark($))?.id
+      if (after !== before) r.savedSeen = after
+      return ran
+    }
     const ran = await next(e)
     if (
-      e.agentId === undefined &&
       SAVE_SCRIPT.test(e.command.replace(/\\/g, '/')) &&
       ran.deny === undefined &&
       ran.isError !== true &&
@@ -1032,6 +1073,8 @@ export const register: Register = (on, options) => {
     // failed one did not refresh the cache the way a finished request does.
     if (e.reason === 'answer') r.lastReplyAt = await $.clock.now()
     await takeOverride($, r)
+    await takeSaved($, r)
+    if (r.pending) r.idleUsed = true
     await decide($, r, e.reason)
     await publish($, r)
     await poll($, r)
