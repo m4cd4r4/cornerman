@@ -15,7 +15,7 @@
     "auto_nudge": {
       "type": "boolean",
       "title": "Nudge to save a handover",
-      "description": "When the chat's context passes the size in Nudge at, Claude is asked once per session to save a handover. With Relay off, you type /clear yourself. A CORNERMAN_AUTO line in settings.json wins over this.",
+      "description": "When the chat's context passes the size in Nudge at, Claude is asked to save a handover, and asked again if the chat fills up again after a compaction. With Relay off, you type /clear yourself. A CORNERMAN_AUTO line in settings.json wins over this.",
       "default": true
     },
     "nudge_at": {
