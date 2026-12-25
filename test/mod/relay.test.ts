@@ -70,9 +70,12 @@ function world(on: On, env: Record<string, string> = {}) {
   })
   // Sessions the nudge has marked (<store>/.nudged/<id>, scripts/lib/nudge.mjs).
   const nudgedIds = new Set<string>()
+  let savedMark = ''
+  let inBash = () => {}
   on('fs.read', async ($, e) => {
     const mark = /[\\/]\.cornerman[\\/]\.nudged[\\/]([^\\/]+)$/.exec(e.path)
     if (mark && nudgedIds.has(mark[1])) return { value: '2026-10-07T10:00:00Z' }
+    if (savedMark && /[\\/]\.cornerman[\\/]\.cache[\\/]saved[\\/]s1$/.test(e.path)) return { value: savedMark }
     const text = w.files.get(e.path)
     if (text === undefined) throw new Error(`ENOENT: ${e.path}`)
     return { value: text }
@@ -149,11 +152,12 @@ function world(on: On, env: Record<string, string> = {}) {
     fills.push(e.text)
     return { isFilled: true, text: box, cursor: box.length }
   })
-  on('tool.call', { tool: 'Bash' }, async () =>
-    isError
+  on('tool.call', { tool: 'Bash' }, async () => {
+    inBash()
+    return isError
       ? { result: { stdout: '', stderr: out, interrupted: false }, text: out, isError: true }
-      : { result: { stdout: out, stderr: '', interrupted: false }, text: out },
-  )
+      : { result: { stdout: out, stderr: '', interrupted: false }, text: out }
+  })
   on('turn.complete', async ($, e) => ({ text: e.answer }))
   on('turn.start', async ($, e) => ({ turnId: e.turnId }))
   // $.session.usage(): the context size after the last reply; null stands for a
@@ -218,6 +222,14 @@ function world(on: On, env: Record<string, string> = {}) {
     },
     nudge: (id: string) => {
       nudgedIds.add(id)
+    },
+    // The mark save.mjs leaves for session s1 (scripts/lib/saved-mark.mjs).
+    saved: (id: string, at: number) => {
+      savedMark = JSON.stringify({ at, id, title: 'x' })
+    },
+    // Runs while a Bash call does, as the command itself would.
+    during: (fn: () => void) => {
+      inBash = fn
     },
     asks,
     fills,
@@ -495,6 +507,35 @@ describe('relay', () => {
     const { state } = world(on)
     await $.turn.complete(turn)
     expect(state().file).toMatchObject({ limit: 0, configured: 0, used: 0 })
+  })
+
+  // save.mjs marks the session (scripts/lib/saved-mark.mjs), so a save through a script file
+  // (41fdcef7) or in the background (e693b552) counts, once, though no command shows it.
+  test('a save no command showed clears at the turn end', { options: { relay: '3' } }, async ($, on) => {
+    const { w, clock, saved } = world(on)
+    saved('old', Date.now() - 60_000)
+    await $.turn.complete(turn)
+    await clock.advance(5000)
+    expect(w.commands).toEqual([]) // from before this process: not this turn's
+    saved('new', Date.now() + 1000)
+    await $.turn.complete(turn)
+    await clock.advance(300)
+    expect(w.commands).toEqual(['clear'])
+    await $.session.end(cleared)
+    await clock.advance(1000)
+    await $.turn.complete(turn)
+    await clock.advance(5000)
+    expect(w.commands).toEqual(['clear']) // the same mark is one save
+  })
+
+  test("a subagent's save that no command showed does not clear the main session", { options: { relay: '3' } }, async ($, on) => {
+    const { w, clock, saved, during } = world(on)
+    during(() => saved('sub', Date.now() + 1000))
+    const viaSubagent = { tool: 'Bash', command: './save.sh', agentId: 'a1' } as const
+    await $.tool.call(viaSubagent)
+    await $.turn.complete(turn)
+    await clock.advance(5000)
+    expect(w.commands).toEqual([])
   })
 
   test('a budget set from the status bar turns the relay on for this window', { options: { relay: 'off' } }, async ($, on) => {
@@ -921,6 +962,28 @@ describe('idle handover', () => {
     expect(w.toasts).toEqual([])
   })
 
+  // Once per session left every later idle spell of a long chat unasked.
+  test('it can fire again once the user has come back and worked on', opts('toast'), async ($, on) => {
+    const { w, clock } = world(on)
+    await $.turn.complete(turn)
+    await clock.advance(70 * S)
+    expect(w.toasts).toEqual([idleToast(1)])
+    await $.prompt.submit({ text: 'and now this', wait: false, origin: { kind: 'composer' } } as never)
+    await $.turn.complete(turn)
+    await clock.advance(90 * S) // the check runs every 30 s, so next at 150 s
+    expect(w.toasts).toEqual([idleToast(1), idleToast(1)])
+  })
+
+  test('a turn the user did not start leaves it spent: they are still away', opts('toast'), async ($, on) => {
+    const { w, clock } = world(on)
+    await $.turn.complete(turn)
+    await clock.advance(70 * S)
+    await $.prompt.submit({ text: 'a task finished', wait: false, origin: { kind: 'task-notification' } } as never)
+    await $.turn.complete(turn)
+    await clock.advance(90 * S)
+    expect(w.toasts).toEqual([idleToast(1)])
+  })
+
   test('auto: submits the idle handover request, which says the user is away, once', auto(), async ($, on) => {
     const { w, clock } = world(on)
     await $.turn.complete(turn)
@@ -1201,6 +1264,21 @@ describe('idle handover', () => {
     expect(w.runs.filter(a => /save-open-question\.mjs$/.test(a[1])).length).toBe(1)
     release()
     await call
+  })
+
+  test('smart: each question left open gets its own save, not only the first', smart(), async ($, on) => {
+    const { w, clock, hold } = world(on)
+    const saves = () => w.runs.filter(a => /save-open-question\.mjs$/.test(a[1])).length
+    await $.turn.start({ text: 'ask', turnId: 't1' })
+    for (const n of [1, 2]) {
+      let release!: () => void
+      hold(new Promise<void>(r => (release = r)))
+      const call = $.tool.call({ tool: 'AskUserQuestion', questions: [] } as never)
+      await clock.advance(450 * S) // several looks inside the window, one save
+      expect(saves()).toBe(n)
+      release()
+      await call
+    }
   })
 
   test('smart: a tool call held past the cache TTL (a permission prompt) gets the scripted save', smart(), async ($, on) => {

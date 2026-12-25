@@ -81,6 +81,8 @@ at every session start and when the sidebar starts.
 
 Beside the handovers folder, each repo gets a folder with a `consumed.txt` log (one line per loaded handover)
 and auto mode keeps one marker file per nudged session in `.nudged/`. Nothing prunes either.
+Each save also leaves a small mark in `.cache/saved/` (when, which handover, its title), so the relay
+and the nudge see a save however it was started. It is deleted 7 days after the session's last save.
 
 ### The readable copy
 
@@ -265,13 +267,15 @@ The plugin checks the size after each tool call, where it warns and lets the tur
 ends, where it keeps the turn going so the handover gets written first. The first matters
 because one long turn can cross the threshold and be compacted without ever ending. The two
 checks share one marker file, which records how many times Claude was asked and the context size at the last ask.
-The first ask is made once per session. An ask is not a guarantee: on 19 Oct 2026, 6 of 29 nudged sessions
+The first ask is made once each time the context fills: after a compaction the asks start over.
+An ask is not a guarantee: on 19 Oct 2026, 6 of 29 nudged sessions
 (n=29, mid-turn and turn-end asks counted together) never saved a handover and carried on for 51 to 96 more turns,
 because the mark was claimed when the ask was sent. So at a later turn end the Stop hook reads the transcript
-tail for what Claude did after the last ask. A saved handover (the skill, or `save.mjs`) ends the asks. A reply of
+tail for what Claude did after the last ask. A saved handover ends the asks, including one saved through a
+script file or in the background. A reply of
 "Nothing to hand over." or "Handover not yet: ..." holds the next ask back until the context has grown by 40k.
-If Claude did neither, it is asked again, up to 3 asks in all. The mid-turn check never repeats, and the headless
-runner is never re-asked.
+If Claude did neither, it is asked again, up to 3 asks in all. The mid-turn ask is made again, up to
+2 times, only when it never reached the chat.
 
 You see one status line, such as `cornerman: context is about 182k tokens (nudge at 180k).
 Claude is asked to save a handover, then you can type /clear.` It is only a note. At a
@@ -344,11 +348,12 @@ all of these hold:
 - the session is interactive (not `claude -p`, not the headless runner);
 - the last main-thread reply that finished normally ended at least `cache_ttl_minutes` minus 5
   minutes ago (half the TTL, if the TTL is under 10 minutes), and less than the full TTL ago;
-- no turn is running and no handover was saved in this session;
+- no turn is running and the last turn did not save a handover;
 - the context is at least `idle_min_tokens`. It is read only at that point, from
   `$.session.usage()`, else from the session transcript through `scripts/context-tokens.mjs`;
-- this session has not had its idle message yet. The mod keeps its own mark,
-  `<store>/.idle/<session id>`, so the nudge (the `.nudged` mark) and this can each fire once.
+- it has not acted since you last typed. A turn started by a finished background task does not count
+  as you coming back. `<store>/.idle/<session id>` records when it last acted; it is separate from
+  the nudge's `.nudged` mark, so each fires on its own.
 
 `toast` puts a message in the status line, which stays until your next turn starts, and shows a
 short toast too. `auto` asks Claude for the handover with a prompt that says you are away and that

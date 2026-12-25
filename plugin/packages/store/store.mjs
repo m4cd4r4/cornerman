@@ -294,6 +294,7 @@ export function prune({ root = storeRoot(), now = new Date() } = {}) {
   }
   pruneLoaded({ root, now });
   pruneAged(root, now);
+  pruneAged(root, now, join(root, ".cache", "saved"));
   pruneAged(root, now, join(root, "rulings"), RULINGS_DAYS);
   pruneCaptures({ root, now, keep: new Set(records.filter((r) => r.status !== "deleted" && r.sessionId).map((r) => String(r.sessionId))) });
   return affected;

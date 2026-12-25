@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **The nudge asks again when it was missed.** In a long turn, the request to save a handover could be
+  lost before Claude saw it, and the chat was then compacted with nothing saved. It is now sent again.
+- **The nudge works after a compaction.** It used to ask once per session, so a chat that filled up a
+  second time was compacted with no handover. The asks now start over after each compaction.
+- **The relay sees every save.** A handover saved through a script file or in the background did not
+  clear the chat. It does now. A subagent's save still does not clear your chat.
+- **The idle handover works each time you step away**, where before it worked once per session.
+- **Each question left waiting gets its own saved handover**, where before only the first did.
+
 ## 0.7.6
 
 - **The sidebar draws again.** Since 0.7.3 the Handovers and Worktrees views in the VS Code

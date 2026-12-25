@@ -18,6 +18,7 @@ import { isOwnHandover, ownerId, PATIENT_TIMEOUT_MS, sameOwner } from "./lib/own
 import { sameFolder, shellPath, shownPath } from "./lib/display.mjs";
 import { headless } from "./lib/auto-flag.mjs";
 import { pathProblems } from "./lib/paths.mjs";
+import { markSaved } from "./lib/saved-mark.mjs";
 
 function arg(name) {
   const i = process.argv.indexOf(name);
@@ -109,6 +110,10 @@ try {
   // The title and a short id, never the record path: its file name carries the
   // machine name and the path the home folder, and this line reaches the user.
   console.log(`Saved handover "${title}" (id ${short}).`);
+  // For the relay and the reminders. Not for a kickoff, which is another session's, nor for the
+  // idle check's own save while a question is open: neither may clear this session.
+  if (found && !process.argv.includes("--unowned") && !process.argv.includes("--open-question"))
+    markSaved(storeRoot(), process.env.CLAUDE_CODE_SESSION_ID, { id: short, title });
   // What happens next comes straight after the save, ahead of every detail line:
   // it is the line that changes what the reader does.
   if (found && auto) console.log("The runner resumes from it in a fresh session once this one ends. Commit anything left, then end your turn.");
