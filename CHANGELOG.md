@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.7
 
 - **The nudge asks again when it was missed.** In a long turn, the request to save a handover could be
   lost before Claude saw it, and the chat was then compacted with nothing saved. It is now sent again.
@@ -10,6 +10,8 @@
   clear the chat. It does now. A subagent's save still does not clear your chat.
 - **The idle handover works each time you step away**, where before it worked once per session.
 - **Each question left waiting gets its own saved handover**, where before only the first did.
+- **VS Code starts faster with many handovers saved.** The extension opened every handover at each
+  window start. It now opens only the waiting ones (#243).
 
 ## 0.7.6
 
