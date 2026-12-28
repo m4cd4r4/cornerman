@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.7
+
+- **VS Code starts faster with many handovers saved.** The extension opened every handover at each
+  window start. It now opens only the waiting ones (#243).
+
 ## 0.7.6
 
 - **The sidebar draws again.** Since 0.7.3 the Handovers and Worktrees views stayed blank: the
